@@ -118,9 +118,9 @@ The first rule is the owner's: **nothing this program does may put a Signal acco
 | Read | list conversations, read messages, list contacts and groups | Allowed (0.1–0.2) |
 | Read more | attachments (listed, saved on request), reactions and receipts received | Planned (0.4) |
 | Visible to others | reactions, read receipts (`mark_read`), attachments from the outbox | Gated like sending (0.5) |
-| Group admin | create, rename, add/remove members, leave | Owner's decision pending (0.6); **Never** until then |
+| Group admin | create, rename, add or remove one member, leave | Gated by `SIGNAL_ALLOW_GROUP_ADMIN=1` and client approval (0.6); not available before then |
 | Send | `send_message`: text to one existing contact or group | Gated: see below (0.3) |
-| Account | register, verify, link, unlink, trust identities, block, profile, PIN, group admin, remote delete | **Never** |
+| Account | register, verify, link, unlink, trust identities, block, profile, PIN, remote delete; in groups: ban, admin rights, permissions, invite links, deleting a group | **Never** |
 
 ### Never
 
@@ -128,7 +128,8 @@ These calls touch the account itself. No tool, no code path and no test helper c
 
 - **`register` / `verify`** with the owner's number. It unregisters the phone. signal-cli is only ever a **linked device**, and the owner links it by hand ([docs/design.md](docs/design.md#4-setup-done-once-by-the-owner)).
 - **Trusting identities.** A changed safety number is reported to the owner and never accepted by code. signal-cli keeps its default, `--trust-new-identities on-first-use`.
-- **Remote delete, block, profile, PIN, devices, group membership or admin changes.** Each of these either can't be undone, is visible to other people, or both.
+- **Remote delete, block, profile, PIN and devices.** Each of these either can't be undone, is visible to other people, or both.
+- **In groups:** banning members, changing admin rights or permissions, invite links, and deleting a group. Ordinary group management (create, rename, add or remove one member, leave) is not in this list. It is gated instead: see the table above and ROADMAP 0.6.
 
 ### Sending
 

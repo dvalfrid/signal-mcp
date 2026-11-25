@@ -68,16 +68,26 @@ The tools:
 - **`mark_read`:** sends read receipts for chosen messages, and a read sync, so they show as read on the phone too. It only runs when the owner asks; reading in Claude never marks anything read.
 - **Sending attachments:** `send_message` takes files from an outbox folder only (as in proton-mail-mcp). No other path, and no executables or key files.
 
-## 0.6 — Groups (needs the owner's decision first)
+## 0.6 — Group management (gated)
 
-- **Already planned in 0.2–0.3:** reading group messages and sending to an existing group.
-- **Not yet decided:** managing groups (create, rename, add or remove members, leave). STANDARDS.md currently puts this under **Never**, because it is visible to other people and partly cannot be undone (a removed member must be invited again).
-- **If the owner wants it:** it moves to its own gated level:
-  - off unless `SIGNAL_ALLOW_GROUP_ADMIN=1`;
+The owner decided in November 2026 that Claude may manage groups, behind its own gate. Reading group messages and sending to an existing group already come in 0.2–0.3.
+
+- **Tools:**
+  - `create_group`: a name and members from the contacts.
+  - `rename_group`.
+  - `add_group_member` and `remove_group_member`: one member per call.
+  - `leave_group`.
+- **The gate:**
+  - every tool is refused unless `SIGNAL_ALLOW_GROUP_ADMIN=1`, which is separate from `SIGNAL_ALLOW_SEND`;
   - the client asks every time;
-  - one group change per call;
-  - never in bulk.
-- **Never under any flag:** banning members, changing admin rights, and resetting invite links.
+  - one change per call, never in bulk;
+  - members only from the owner's contacts;
+  - group changes count toward the per-run cap.
+- **Never under any flag:** banning members, changing admin rights or group permissions, resetting or enabling invite links, and deleting or terminating a group.
+- **Guardrails that change in this milestone, each deliberately and with a test:**
+  - `updateGroup` and `quitGroup` join the signalcli allow-list, through a group-specific wrapper that refuses the never-fields above;
+  - the `forbidigo` rule for `UpdateGroup` and `QuitGroup` is scoped to `internal/signalcli`;
+  - `TestNoAccountTools` stops banning the group tool names listed here.
 
 ## Later (ideas, not commitments)
 

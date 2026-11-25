@@ -104,7 +104,7 @@ The daemon's `--receive-mode` decides when messages are fetched from Signal (ver
 | `search_messages` | Read: text search in the archive | 0.2 |
 | `send_message` | Send: one existing contact or group, text only, gated | 0.3 |
 
-Attachments, reactions and read receipts come later. The owner wants them, so they are planned in [ROADMAP.md](../ROADMAP.md) 0.4–0.5: reading first, then sending behind the same gate as messages. Group management (0.6) waits for the owner's decision, because STANDARDS.md currently forbids it. No tools for typing, stories, calls or the account.
+Attachments, reactions and read receipts come later. The owner wants them, so they are planned in [ROADMAP.md](../ROADMAP.md) 0.4–0.5: reading first, then sending behind the same gate as messages. Group management (0.6) is gated separately: the owner said yes in November 2026, but bans, admin rights and invite links stay forbidden. No tools for typing, stories, calls or the account.
 
 ## 4. Setup (done once by the owner)
 
