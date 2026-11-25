@@ -116,7 +116,9 @@ The first rule is the owner's: **nothing this program does may put a Signal acco
 | Level | Tools | Status |
 |---|---|---|
 | Read | list conversations, read messages, list contacts and groups | Allowed (0.1–0.2) |
-| Mark | send read receipts for messages the owner has seen | Not planned. Maybe later, gated like sending |
+| Read more | attachments (listed, saved on request), reactions and receipts received | Planned (0.4) |
+| Visible to others | reactions, read receipts (`mark_read`), attachments from the outbox | Gated like sending (0.5) |
+| Group admin | create, rename, add/remove members, leave | Owner's decision pending (0.6); **Never** until then |
 | Send | `send_message`: text to one existing contact or group | Gated: see below (0.3) |
 | Account | register, verify, link, unlink, trust identities, block, profile, PIN, group admin, remote delete | **Never** |
 

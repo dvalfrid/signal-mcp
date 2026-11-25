@@ -21,7 +21,7 @@ Before starting: the owner has done steps 1–4 of [design.md — Setup](docs/de
 
 ## 0.2 — Read messages
 
-- `signal-mcp collect`: an always-on receiver, run by Task Scheduler, against a daemon in `--receive-mode on-connection`. It appends each raw notification to the archive and flushes it to disk **before** parsing.
+- `signal-mcp collect`: an always-on receiver, run by Task Scheduler, against a daemon in `--receive-mode manual`; it is the only connection that calls `subscribeReceive`. It appends each raw notification to the archive and flushes it to disk **before** parsing.
 - Local archive: JSON Lines in the user's app data folder, deduplicated on (sender, timestamp). See open question 2 in the design doc.
 - `signal-mcp doctor`: checks that the daemon is reachable, reports its version and age, and shows when the collector last wrote.
 - Tools: `list_conversations`, `read_conversation`, `search_messages`.
@@ -42,8 +42,45 @@ Before starting: the owner has done steps 1–4 of [design.md — Setup](docs/de
 - Guardrail tests: refused without the flag, refused for unknown recipients and multiple recipients, the cap holds, nothing but `send_message` reaches `send`, a rate-limit answer stops further sends.
 - The first real send goes to "Note to Self".
 
+## 0.4 — Attachments, reactions and receipts: reading
+
+The owner wants these. Reading first, because reading adds nothing other people can see.
+
+- **Attachments:**
+  - The daemon stops running with `--ignore-attachments`, and signal-cli downloads attachments into its own folder.
+  - The tools list attachments (name, type, size).
+  - `save_attachment` copies one, on the owner's request, into an attachments folder. It is never opened or executed, as in proton-mail-mcp.
+  - Images can be shown with an image tool. What an image shows is untrusted, like message text.
+- **Reactions and receipts:** shown in `read_conversation` ("Alice reacted 👍", "read by 3 of 5"). Received receipts and reactions are just data.
+- **Edits and remote deletes by others:** shown as such. The archive keeps what arrived.
+
+## 0.5 — Attachments, reactions and receipts: sending
+
+Each of these is visible to other people, so each goes through the same gate as `send_message`:
+
+- `SIGNAL_ALLOW_SEND=1` and `SIGNAL_SEND_TO`;
+- the per-run cap;
+- the client asks every time.
+
+The tools:
+
+- **`react`:** one emoji reaction to one message, or removing it. It counts toward the cap.
+- **`mark_read`:** sends read receipts for chosen messages, and a read sync, so they show as read on the phone too. It only runs when the owner asks; reading in Claude never marks anything read.
+- **Sending attachments:** `send_message` takes files from an outbox folder only (as in proton-mail-mcp). No other path, and no executables or key files.
+
+## 0.6 — Groups (needs the owner's decision first)
+
+- **Already planned in 0.2–0.3:** reading group messages and sending to an existing group.
+- **Not yet decided:** managing groups (create, rename, add or remove members, leave). STANDARDS.md currently puts this under **Never**, because it is visible to other people and partly cannot be undone (a removed member must be invited again).
+- **If the owner wants it:** it moves to its own gated level:
+  - off unless `SIGNAL_ALLOW_GROUP_ADMIN=1`;
+  - the client asks every time;
+  - one group change per call;
+  - never in bulk.
+- **Never under any flag:** banning members, changing admin rights, and resetting invite links.
+
 ## Later (ideas, not commitments)
 
 - Warn in `about` when signal-cli is older than 60 days.
 - Read-only import of older history from Signal Desktop's database.
-- Read receipts, reactions: each needs its own risk assessment.
+- Typing indicators, stories, polls: not planned.

@@ -74,13 +74,23 @@ The daemon's `--receive-mode` decides when messages are fetched from Signal (ver
 | `on-connection` | Fetches while a client is connected | Messages wait on Signal's server while nothing is connected |
 | `manual` | Fetches only after `subscribeReceive` | Same, with explicit control. Another project reports that this mode broke receiving (daanrongen/signal-mcp issues #2 and #11; unverified for 0.14.10) |
 
-**Plan:** run the daemon with `--receive-mode on-connection`, and keep `signal-mcp collect` connected to it all the time. While the collector runs, messages are captured as they arrive. If it stops, they wait on Signal's server instead of being lost.
+**Plan:**
+
+- Run the daemon with `--receive-mode manual`.
+- `signal-mcp collect` stays connected all the time and is the **only** connection that calls `subscribeReceive`.
+- The MCP server opens a short connection per call and never subscribes.
+- While the collector runs, messages are captured as they arrive. If it stops, they wait on Signal's server instead of being lost.
+
+**Why manual and not `on-connection`:** this is based on signal-cli's source (`SignalJsonRpcDispatcherHandler.handleConnection`, master, November 2026). Every new TCP connection is subscribed to receiving unless the mode is `manual`, and each subscribed connection gets the notifications itself.
+
+- In any other mode, every short call from the MCP server is a subscribed connection.
+- If such a call happens while the collector is down, signal-cli can fetch and acknowledge messages for that connection, which then closes without storing them. Those messages are lost for this device.
+- In `manual` mode, only the collector receives.
+- Status: **hypotes**, from reading the code, not from running it. It is the first thing to confirm in [testing step 1](#5-testing-without-risk). daanrongen's reports that manual mode "broke receiving" concern clients that never called `subscribeReceive`.
 
 **Earlier plan, dropped:** receive only while a Claude session runs. This was dropped after looking at other Signal MCP servers ([8](#8-lessons-from-other-signal-mcp-servers)). The ones that work keep an always-on receiver that writes to a persistent store. The ones that receive on demand lose messages or conflict with the daemon.
 
-- **To check (unverified):**
-  - Do notifications go to every connected client? signal-mcp itself connects too, for contacts and sending, and must not consume or depend on them.
-  - How long does Signal's server queue messages for a device that isn't fetching?
+- **To check (unverified):** how long Signal's server queues messages for a device that isn't fetching.
 
 ## 3. Tools, by milestone
 
@@ -94,7 +104,7 @@ The daemon's `--receive-mode` decides when messages are fetched from Signal (ver
 | `search_messages` | Read: text search in the archive | 0.2 |
 | `send_message` | Send: one existing contact or group, text only, gated | 0.3 |
 
-No tools for attachments, reactions, read receipts, typing, stories, calls, groups or the account. Each would be its own decision.
+Attachments, reactions and read receipts come later. The owner wants them, so they are planned in [ROADMAP.md](../ROADMAP.md) 0.4–0.5: reading first, then sending behind the same gate as messages. Group management (0.6) waits for the owner's decision, because STANDARDS.md currently forbids it. No tools for typing, stories, calls or the account.
 
 ## 4. Setup (done once by the owner)
 
@@ -112,7 +122,7 @@ These steps are done by the owner, by hand. Claude must not run `link` or anythi
 4. **Start the daemon on loopback only:**
 
    ```powershell
-   signal-cli -a +46XXXXXXXXX daemon --tcp 127.0.0.1:7583 --receive-mode on-connection --ignore-attachments
+   signal-cli -a +46XXXXXXXXX daemon --tcp 127.0.0.1:7583 --receive-mode manual --ignore-attachments
    ```
 
    Later, run it from Task Scheduler at log-on (hidden, restart on failure).
@@ -142,7 +152,7 @@ These steps are done by the owner, by hand. Claude must not run `link` or anythi
 
 | # | Question | How to settle it |
 |---|---|---|
-| 1 | How long does the server queue messages for a linked device that isn't fetching, and do notifications reach every connected client? | Stop the collector for a day during step 2 and see what arrives; connect two clients to the daemon and compare |
+| 1 | Does a connection that never calls `subscribeReceive` in manual mode really receive nothing, and how long does the server queue messages for a device that isn't fetching? | Connect with a plain TCP client during step 1 and watch for notifications; stop the collector for a day during step 2 and see what arrives |
 | 2 | Where should the archive live, and in what format? JSON Lines (no new dependency) or SQLite (needs an approved driver)? | Start with JSON Lines in `%LOCALAPPDATA%\signal-mcp`. Measure before changing |
 | 3 | Should the archive be encrypted at rest (DPAPI)? signal-cli's own key folder is not | Owner's decision. The archive is no more sensitive than signal-cli's folder next to it |
 | 4 | Import older history from Signal Desktop's database (read-only, as `signal-export` does)? | Later, and only if the owner wants it. It reads everything Desktop has |
