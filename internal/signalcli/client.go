@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"sync/atomic"
 	"time"
 )
@@ -161,10 +162,16 @@ func (c *Client) call(ctx context.Context, method string, out any) error {
 }
 
 // ctxErr prefers the context's error (timeout, cancel) over the network
-// error it caused by closing the connection.
+// error it caused by closing the connection. The connection's deadline is the
+// context's, and its timer can fire before the context's own: then ctx.Err()
+// is still nil and the read fails with os.ErrDeadlineExceeded, which is the
+// same timeout.
 func ctxErr(ctx context.Context, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		return fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
 	}
 	return err
 }
