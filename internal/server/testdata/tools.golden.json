@@ -1,0 +1,41 @@
+[
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Version of the Signal MCP server and what it may do. Contains no messages or personal data.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "name": "about",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "allow_send": {
+          "description": "whether sending is switched on (SIGNAL_ALLOW_SEND=1)",
+          "type": "boolean"
+        },
+        "max_sends": {
+          "description": "most messages that may be sent per server run",
+          "type": "integer"
+        },
+        "tools": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "allow_send",
+        "max_sends",
+        "tools"
+      ],
+      "type": "object"
+    }
+  }
+]

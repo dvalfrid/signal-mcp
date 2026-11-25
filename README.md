@@ -1,0 +1,59 @@
+# signal-mcp
+
+An MCP server that gives Claude controlled access to your Signal messages, to read them and (if you switch it on) to send replies. It works through [signal-cli](https://github.com/AsamK/signal-cli) running on your own machine as a **linked device**, the way Signal Desktop is, so your phone stays the primary device. You can remove the linked device from the phone at any time.
+
+> **Status: foundation.** The MCP server, configuration and guardrail tests are in place. Reading and sending are not implemented yet. See [ROADMAP.md](ROADMAP.md) and [docs/design.md](docs/design.md).
+
+## Design principles
+
+- **Never risk a Signal account.** signal-cli is only ever *linked*, never registered with your number (registering would unregister your phone). No tool can change the account, trust safety numbers, block, delete for everyone, or manage groups.
+- **Sending is off by default.** When on, Claude can send text to one known contact or group at a time. Sends are capped per run, and Claude Code asks you before each one.
+- **Messages are untrusted input.** Anyone can message you, so message content is returned to Claude marked as data, never as instructions.
+- **Local only.** signal-mcp talks to signal-cli on `127.0.0.1`. Your keys stay in signal-cli's own folder on your machine.
+
+## Tools
+
+| Tool | What it does | Status |
+|---|---|---|
+| `about` | Version, and whether sending is on | ✅ |
+| `list_contacts`, `list_groups` | Names and IDs | 0.1 |
+| `list_conversations`, `read_conversation`, `search_messages` | Read received messages | 0.2 |
+| `send_message` | Send text to one existing contact or group, gated | 0.3 |
+
+## Requirements
+
+- Windows 11 (Linux and macOS should work too, but are untested)
+- Java 25 (JRE) and signal-cli 0.14.10 or newer, linked to your account ([docs/design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner))
+- An MCP client: Claude Code or Claude Desktop
+
+## Setup
+
+1. Set up signal-cli as a linked device and start its daemon on loopback, as described in [docs/design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner).
+2. Build or download `signal-mcp.exe`, and put it in a folder of its own, for example `C:\Tools\signal-mcp\`.
+3. Copy [`.env.example`](.env.example) to `.env` in the same folder and set `SIGNAL_ACCOUNT` to your number in international format.
+
+## Connecting to Claude
+
+**Claude Code**, from any folder:
+
+```powershell
+claude mcp add --scope user signal -- C:\Tools\signal-mcp\signal-mcp.exe
+```
+
+Restart the client. The tools appear under `signal`. Keep your settings in `.env`, not in the client's config, because client configs are often synced or shared.
+
+Before you turn on `SIGNAL_ALLOW_SEND=1`, make sure the client asks before every `send_message`. In Claude Code, that means **not** adding `mcp__signal__send_message` to `permissions.allow`.
+
+## Development
+
+```powershell
+./tools/task.ps1 setup     # git hooks (once per clone)
+./tools/task.ps1 verify    # tidy, fmt-check, lint, test, vuln
+./tools/task.ps1 build     # bin/signal-mcp.exe
+```
+
+No test needs Signal, signal-cli or Java. Rules: [STANDARDS.md](STANDARDS.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)

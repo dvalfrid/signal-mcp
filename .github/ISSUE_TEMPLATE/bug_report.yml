@@ -1,0 +1,51 @@
+name: Bug report
+description: Something doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste message content, phone numbers, names or anything from signal-cli's data folder here.** Describe the message instead ("a group message with a quote and one attachment").
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you ask Claude to do, which tool ran, and what came back?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. …
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: signal-mcp version
+      placeholder: "0.1.0 (from the release, or 'dev' for a local build)"
+    validations:
+      required: true
+  - type: input
+    id: signalcli
+    attributes:
+      label: signal-cli and Java version, and OS
+      placeholder: "signal-cli 0.14.10, Temurin 25, Windows 11"
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      placeholder: "Claude Desktop / Claude Code, version"
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (stderr)
+      description: The server logs metadata only, but check before pasting.
+      render: text
