@@ -181,7 +181,7 @@ Full strategy: [docs/testing.md](docs/testing.md). The rules:
 - Tools are tested end to end through MCP: an in-memory client calls the tool on an in-memory server.
 - Every guardrail has a test that fails if the guardrail breaks.
 - Parsing of daemon output (untrusted input) has fuzz tests.
-- Tests against a real daemon are behind the `live` build tag. They use a separate test account and run by hand only, never in CI.
+- Tests against a real daemon are behind the `live` build tag. They run by hand only, never in CI, and never send to anyone but Note to Self.
 - A bug fix comes with a test that fails without the fix.
 
 ---

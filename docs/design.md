@@ -17,7 +17,17 @@ Signal has no official API for third-party clients. These are the ways in:
 | signal-cli **registered** with the owner's number | Yes | Yes | **High**: `register`/`verify` unregisters the phone (verified, signal-cli README) | Never |
 | signal-cli-rest-api (Docker wrapper around signal-cli) | Yes | Yes | Same as signal-cli, plus Docker and an HTTP API to secure | Not needed: signal-cli's own daemon speaks JSON-RPC |
 | Read Signal Desktop's local database (SQLCipher; key protected with DPAPI on Windows, as `signal-export` does) | Yes, including history | **No** | None on the network side, but it reads every message ever synced, and breaks if Signal changes its key protection | Possible later as a read-only history import, see [7](#7-open-questions) |
-| A separate Signal account (second number) for Claude | Only what people send to that number | Yes | None for the owner's account | A fallback if linking ever looks risky; also the right account for live tests |
+| A separate Signal account (second number) for Claude | Only what people send to that number | Yes | None for the owner's account | Not available: the owner has one phone and one number. signal-cli could hold a second account without a second phone, but it would still need a second number for the verification SMS |
+
+### How linked devices get messages without taking them from the phone
+
+This is how Signal Desktop works, and signal-cli as a linked device works the same way.
+
+- **Every device has its own copy.** Signal end-to-end encrypts each message separately for every device of the recipient: the phone and each linked device. Each device has its own session keys and its own queue on Signal's server (this is Signal's multi-device design, the Sesame protocol, see signal.org/docs). The server deletes a copy once *that* device has fetched it. Fetching on a linked device therefore never removes the phone's copy (unverified: this is Signal's published multi-device design, not re-read for this document; signal-cli implements the same protocol).
+- **Messages from before linking are not there.** A device can only decrypt what was encrypted for it, so history only exists on a new device if the phone transfers it. Signal Desktop offers that when linking; signal-cli does not (unverified: nothing in signal-cli's changelog or issues mentions history transfer).
+- **What the phone notices.** Signal Desktop sends a *read sync* to the phone when you read a message there, so it is marked read on the phone too, and *read receipts* to the sender if they are on. signal-cli only does that when told to (`sendReceipt`, `--send-read-receipts`). signal-mcp never does: what Claude reads stays unread on the phone, and senders see nothing.
+- **What the phone does not notice.** Messages you send from the phone reach linked devices as *sync messages*, so the archive can show both sides of a conversation.
+- **The one way to lose messages for a device** is for that device to fetch and acknowledge them without storing them, which is what signal-cli's default receive mode does when nothing is listening. That loses them for signal-mcp only, never for the phone, and the manual receive mode below avoids it.
 
 ### Why a linked device is safe enough
 
@@ -104,7 +114,11 @@ These steps are done by the owner, by hand. Claude must not run `link` or anythi
 ## 5. Testing without risk
 
 - **CI and unit tests** use a fake daemon that speaks signal-cli's JSON-RPC from recorded, invented examples. signal-cli ships JSON schemas as a release asset, which makes the fake accurate.
-- **The first real test should use a separate account**, not the owner's. Register signal-cli as *primary* on a spare number (a prepaid SIM, or a landline with voice verification). That number has nothing to lose. Only once reading works there is signal-cli linked to the owner's account, and sending is tested last, first to "Note to Self".
+- **There is no separate test account**: the owner has one phone and one number. So the real tests run on the owner's account, in steps that each add as little as possible:
+  1. **Link and receive only.** `signal-cli link`, then `receive` and `listContacts` by hand. This is exactly what linking Signal Desktop does, and the device can be removed from the phone at any time.
+  2. **Read through signal-mcp** (0.1–0.2) for a while, with sending off.
+  3. **Send to "Note to Self" only** (0.3), the owner's own number. Nobody else sees it.
+  4. **Then a reply to one person** who knows it is being tried, with the client asking before the send.
 - **Live tests** are behind `-tags live` and are never run in CI.
 
 ## 6. Keeping it working
@@ -117,7 +131,7 @@ These steps are done by the owner, by hand. Claude must not run `link` or anythi
 
 | # | Question | How to settle it |
 |---|---|---|
-| 1 | How long does the server queue messages for a linked device in manual mode, and does manual mode keep the device "active"? | Test on the separate account: stop signal-mcp for a few days and see what arrives |
+| 1 | How long does the server queue messages for a linked device in manual mode, and does manual mode keep the device "active"? | Stop signal-mcp for a few days during step 2 and see what arrives |
 | 2 | Where should the archive live, and in what format? JSON Lines (no new dependency) or SQLite (needs an approved driver)? | Start with JSON Lines in `%LOCALAPPDATA%\signal-mcp`. Measure before changing |
 | 3 | Should the archive be encrypted at rest (DPAPI)? signal-cli's own key folder is not | Owner's decision. The archive is no more sensitive than signal-cli's folder next to it |
 | 4 | Import older history from Signal Desktop's database (read-only, as `signal-export` does)? | Later, and only if the owner wants it. It reads everything Desktop has |

@@ -11,7 +11,7 @@ Each milestone is one release. Later milestones widen what Claude may do, so eac
 
 ## 0.1 — Connect and look up (read-only)
 
-Before starting: the owner has done steps 1–4 of [design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner) on a **separate test account** first.
+Before starting: the owner has done steps 1–4 of [design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner): signal-cli linked to the owner's account, receive-only, as in [design.md — Testing](docs/design.md#5-testing-without-risk).
 
 - `internal/signalcli`: JSON-RPC 2.0 client over TCP to the daemon. Newline-delimited JSON, request IDs, notifications on a channel, per-call timeout, reconnect.
 - `internal/testutil`: fake daemon that answers from invented fixtures and records every method called.
@@ -25,7 +25,7 @@ Before starting: the owner has done steps 1–4 of [design.md — Setup](docs/de
 - Local archive (JSON Lines in the user's app data folder, see open question 2 in the design doc).
 - Tools: `list_conversations`, `read_conversation`, `search_messages`. Output marks content as untrusted and is capped. Attachments are listed only.
 - Fuzz test for envelope parsing.
-- Then link signal-cli to the owner's real account and use reading for a while.
+- Use reading for a while with sending off before 0.3.
 
 ## 0.3 — Send on command
 
