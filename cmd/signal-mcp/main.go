@@ -21,6 +21,7 @@ import (
 
 	"github.com/dvalfrid/signal-mcp/internal/config"
 	"github.com/dvalfrid/signal-mcp/internal/server"
+	"github.com/dvalfrid/signal-mcp/internal/signalcli"
 )
 
 // version is set at build time: -ldflags "-X main.version=...".
@@ -64,7 +65,7 @@ func run(logger *slog.Logger) error {
 	defer stop()
 
 	st := server.Status{Version: version, AllowSend: cfg.AllowSend, MaxSends: cfg.MaxSends}
-	err = server.New(st).Run(ctx, &mcp.StdioTransport{})
+	err = server.New(st, signalcli.New(cfg.Addr())).Run(ctx, &mcp.StdioTransport{})
 	if errors.Is(err, context.Canceled) {
 		return nil
 	}

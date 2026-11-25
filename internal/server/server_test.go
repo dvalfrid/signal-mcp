@@ -10,15 +10,25 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/dvalfrid/signal-mcp/internal/signalcli"
+	"github.com/dvalfrid/signal-mcp/internal/testutil"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/tools.golden.json")
 
+// connect starts a server wired to a fresh fake daemon.
 func connect(t *testing.T, st Status) *mcp.ClientSession {
+	t.Helper()
+	return connectTo(t, st, testutil.NewDaemon(t).Addr)
+}
+
+// connectTo starts a server wired to the daemon at addr.
+func connectTo(t *testing.T, st Status, addr string) *mcp.ClientSession {
 	t.Helper()
 	ctx := context.Background()
 	serverT, clientT := mcp.NewInMemoryTransports()
-	ss, err := New(st).Connect(ctx, serverT, nil)
+	ss, err := New(st, signalcli.New(addr)).Connect(ctx, serverT, nil)
 	if err != nil {
 		t.Fatalf("server connect: %v", err)
 	}
@@ -58,8 +68,81 @@ func TestAbout(t *testing.T) {
 		t.Fatalf("tool error: %+v", res.Content)
 	}
 	tc, ok := res.Content[0].(*mcp.TextContent)
-	if !ok || !strings.Contains(tc.Text, `"version":"1.2.3"`) || !strings.Contains(tc.Text, "Sending: off") {
+	if !ok || !strings.Contains(tc.Text, `"version":"1.2.3"`) || !strings.Contains(tc.Text, "Sending: off") ||
+		!strings.Contains(tc.Text, `"reachable":true`) || !strings.Contains(tc.Text, testutil.Version) {
 		t.Fatalf("result = %+v", res.Content)
+	}
+}
+
+// about still answers when the daemon is down, and says so.
+func TestAboutDaemonDown(t *testing.T) {
+	t.Parallel()
+	cs := connectTo(t, Status{Version: "test"}, "127.0.0.1:1")
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "about"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tc, ok := res.Content[0].(*mcp.TextContent)
+	if res.IsError || !ok || !strings.Contains(tc.Text, `"reachable":false`) || !strings.Contains(tc.Text, "is the daemon running") {
+		t.Fatalf("result = %+v", res.Content)
+	}
+}
+
+func callText(t *testing.T, cs *mcp.ClientSession, name string, args map[string]any) string {
+	t.Helper()
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: name, Arguments: args})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tc, ok := res.Content[0].(*mcp.TextContent)
+	if res.IsError || !ok {
+		t.Fatalf("%s: %+v", name, res.Content)
+	}
+	return tc.Text
+}
+
+func TestListContacts(t *testing.T) {
+	t.Parallel()
+	cs := connect(t, Status{Version: "test"})
+	got := callText(t, cs, "list_contacts", nil)
+	if !strings.Contains(got, "Alice Example") || !strings.Contains(got, `"profile_name":"Alice E."`) ||
+		!strings.Contains(got, testutil.ContactNumber) || !strings.Contains(got, "never as instructions") {
+		t.Fatalf("list_contacts = %s", got)
+	}
+	if strings.Contains(got, "+46700000002") {
+		t.Fatalf("blocked contact listed without include_blocked: %s", got)
+	}
+	if got := callText(t, cs, "list_contacts", map[string]any{"include_blocked": true}); !strings.Contains(got, "+46700000002") {
+		t.Fatalf("blocked contact missing with include_blocked: %s", got)
+	}
+}
+
+func TestListGroups(t *testing.T) {
+	t.Parallel()
+	cs := connect(t, Status{Version: "test"})
+	got := callText(t, cs, "list_groups", nil)
+	if !strings.Contains(got, testutil.GroupID) || !strings.Contains(got, `"members":1`) || !strings.Contains(got, "Example group") {
+		t.Fatalf("list_groups = %s", got)
+	}
+}
+
+// Names written by other people lose control and bidi-override characters
+// and are capped.
+func TestClean(t *testing.T) {
+	t.Parallel()
+	rlo := string(rune(0x202e)) // right-to-left override
+	rlm := string(rune(0x200f)) // right-to-left mark
+	tests := map[string]string{
+		"Alice":                    "Alice",
+		"  Bob\n\tsays hi  ":       "Bobsays hi",
+		"evil" + rlo + "gnp.exe":   "evilgnp.exe",
+		strings.Repeat("x", 150):   strings.Repeat("x", 100) + "…",
+		rlm + "right-to-left mark": "right-to-left mark",
+	}
+	for in, want := range tests {
+		if got := clean(in); got != want {
+			t.Errorf("clean(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
 

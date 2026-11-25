@@ -3,9 +3,10 @@
     "annotations": {
       "idempotentHint": false,
       "openWorldHint": false,
-      "readOnlyHint": true
+      "readOnlyHint": true,
+      "title": "About"
     },
-    "description": "Version of the Signal MCP server and what it may do. Contains no messages or personal data.",
+    "description": "Version of the Signal MCP server, whether signal-cli is reachable and which version it runs, and what the server may do. Contains no messages or personal data.",
     "inputSchema": {
       "additionalProperties": false,
       "type": "object"
@@ -22,6 +23,25 @@
           "description": "most messages that may be sent per server run",
           "type": "integer"
         },
+        "signal_cli": {
+          "additionalProperties": false,
+          "properties": {
+            "error": {
+              "type": "string"
+            },
+            "reachable": {
+              "type": "boolean"
+            },
+            "version": {
+              "description": "signal-cli's version; update it monthly",
+              "type": "string"
+            }
+          },
+          "required": [
+            "reachable"
+          ],
+          "type": "object"
+        },
         "tools": {
           "type": "string"
         },
@@ -31,9 +51,146 @@
       },
       "required": [
         "version",
+        "signal_cli",
         "allow_send",
         "max_sends",
         "tools"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "List contacts"
+    },
+    "description": "List the owner's Signal contacts: saved name, the contact's own profile name, number and username. Hidden contacts are left out, blocked ones too unless asked. Does not change anything.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "include_blocked": {
+          "description": "also list blocked contacts or groups",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "name": "list_contacts",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "contacts": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "blocked": {
+                "type": "boolean"
+              },
+              "name": {
+                "description": "the name the owner saved",
+                "type": "string"
+              },
+              "number": {
+                "type": "string"
+              },
+              "profile_name": {
+                "description": "the name the contact chose (untrusted)",
+                "type": "string"
+              },
+              "username": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "contacts",
+        "note"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "List groups"
+    },
+    "description": "List the Signal groups the owner's account knows: id, name, number of members and whether the owner is still a member. Blocked groups are left out unless asked. Does not change anything.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "include_blocked": {
+          "description": "also list blocked contacts or groups",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "name": "list_groups",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "groups": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "blocked": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "is_member": {
+                "description": "whether the owner is still a member",
+                "type": "boolean"
+              },
+              "members": {
+                "type": "integer"
+              },
+              "name": {
+                "description": "set by group members (untrusted)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "members",
+              "is_member"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "groups",
+        "note"
       ],
       "type": "object"
     }
