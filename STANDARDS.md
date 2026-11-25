@@ -131,7 +131,7 @@ These calls touch the account itself. No tool, no code path and no test helper c
 ### Sending
 
 1. **The only way to send is `send_message`.** It sends plain text to **one** recipient, and that recipient must already be in the owner's contacts or groups (looked up, not typed in). It takes no attachments. There is no bulk send, no list of recipients, and no new conversation with an unknown number.
-2. **`send_message` is refused unless `SIGNAL_ALLOW_SEND=1`.** Refused means the tool returns an error. The tool still appears in the tool list.
+2. **`send_message` is refused unless `SIGNAL_ALLOW_SEND=1` and the recipient is listed in `SIGNAL_SEND_TO`.** Refused means the tool returns an error. The tool still appears in the tool list.
 3. **Sends are capped.** At most `SIGNAL_MAX_SENDS` messages per server run (default 10, max 100), with a minimum interval between sends. This guards against a fooled assistant. It also keeps the account far from Signal's spam and rate limits: the Terms of Service forbid bulk and automated messaging.
 4. **The client asks every time.** The MCP client is configured to **always ask** before `send_message` runs (see README). That approval comes from the client, outside Claude's control.
 5. **Only `internal/signalcli` calls signal-cli's send methods.** `forbidigo` rejects them anywhere else.

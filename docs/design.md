@@ -27,7 +27,7 @@ This is how Signal Desktop works, and signal-cli as a linked device works the sa
 - **Messages from before linking are not there.** A device can only decrypt what was encrypted for it, so history only exists on a new device if the phone transfers it. Signal Desktop offers that when linking; signal-cli does not (unverified: nothing in signal-cli's changelog or issues mentions history transfer).
 - **What the phone notices.** Signal Desktop sends a *read sync* to the phone when you read a message there, so it is marked read on the phone too, and *read receipts* to the sender if they are on. signal-cli only does that when told to (`sendReceipt`, `--send-read-receipts`). signal-mcp never does: what Claude reads stays unread on the phone, and senders see nothing.
 - **What the phone does not notice.** Messages you send from the phone reach linked devices as *sync messages*, so the archive can show both sides of a conversation.
-- **The one way to lose messages for a device** is for that device to fetch and acknowledge them without storing them, which is what signal-cli's default receive mode does when nothing is listening. That loses them for signal-mcp only, never for the phone, and the manual receive mode below avoids it.
+- **The one way to lose messages for a device** is for that device to fetch and acknowledge them without storing them, which is what signal-cli's default receive mode does when nothing is listening. That loses them for signal-mcp only, never for the phone, and the always-on collector below avoids it.
 
 ### Why a linked device is safe enough
 
@@ -50,14 +50,19 @@ This is how Signal Desktop works, and signal-cli as a linked device works the sa
 ## 2. Architecture
 
 ```text
-Claude (MCP client) ──stdio──► signal-mcp ──JSON-RPC over TCP, 127.0.0.1:7583──► signal-cli daemon ──► Signal servers
-                                   │                                               (linked device)
-                                   └──► local archive (0.2): received messages, owner's app data folder
+Claude ──stdio──► signal-mcp (MCP server) ──reads──► local archive (JSON Lines, owner's app data folder)
+                        │                                   ▲
+                        │                                   │ appends raw lines, flushed before parsing
+                        │                      signal-mcp collect (always on, Task Scheduler)
+                        │                                   │
+                        └──JSON-RPC over TCP, 127.0.0.1:7583──► signal-cli daemon ──► Signal servers
+                                                                 (linked device)
 ```
 
-- **signal-mcp** is the same kind of program as proton-mail-mcp: one Go binary, stdio MCP, started by Claude. It holds no keys.
+- **signal-mcp** is the same kind of program as proton-mail-mcp: one Go binary, stdio MCP, started by Claude. It holds no keys. It reads messages from the archive. It asks the daemon only for contacts and groups, and (in 0.3) to send.
+- **signal-mcp collect** is the same binary in a second mode. It runs all the time and does one thing: it receives from the daemon and appends each notification, **unparsed**, to the archive. Each line is flushed to disk before anything else happens. Parsing happens later, when a tool reads. A parsing bug can then never lose a message: the raw line is still there, and a fixed parser reads it again.
 - **signal-cli** runs as a long-lived daemon, like Proton Mail Bridge does for the mail server. It holds the keys and talks to Signal.
-- **The archive** exists because signal-cli does **not** keep a message history. It stores keys, contacts, groups and a 24-hour resend log in SQLite, but no messages (verified that there is no documented history; not proven absent). Something has to keep received messages for "read my messages" to work across Claude sessions.
+- **The archive** exists because signal-cli does **not** keep a message history. It stores keys, contacts, groups and a 24-hour resend log in SQLite, but no messages. That no history exists is verified only as "nothing documents one"; it is not proven absent.
 
 ### Receive mode: the one design decision that matters for reading
 
@@ -66,12 +71,16 @@ The daemon's `--receive-mode` decides when messages are fetched from Signal (ver
 | Mode | Behaviour | Consequence |
 |---|---|---|
 | `on-start` (default) | The daemon fetches and acknowledges messages as soon as it starts | Messages that arrive while no client is connected are **lost for this device** (the phone still has them) |
-| `on-connection` | Fetches while a client is connected | Messages wait on Signal's server between Claude sessions |
-| `manual` | Fetches only after `subscribeReceive` | Same, with explicit control |
+| `on-connection` | Fetches while a client is connected | Messages wait on Signal's server while nothing is connected |
+| `manual` | Fetches only after `subscribeReceive` | Same, with explicit control. Another project reports that this mode broke receiving (daanrongen/signal-mcp issues #2 and #11; unverified for 0.14.10) |
 
-**Plan:** run the daemon with `--receive-mode manual`. When signal-mcp starts, it calls `subscribeReceive`, drains everything queued on the server into the archive, and keeps listening while the session lasts. Nothing is lost between sessions, and no separate collector service is needed.
+**Plan:** run the daemon with `--receive-mode on-connection`, and keep `signal-mcp collect` connected to it all the time. While the collector runs, messages are captured as they arrive. If it stops, they wait on Signal's server instead of being lost.
 
-- **To check (unverified):** how long Signal's server queues messages for a linked device that doesn't fetch, and whether a manual-mode daemon counts as "active" for the inactivity unlink. If the gaps turn out to be a problem, add a small `signal-mcp collect` mode run by Task Scheduler.
+**Earlier plan, dropped:** receive only while a Claude session runs. This was dropped after looking at other Signal MCP servers ([8](#8-lessons-from-other-signal-mcp-servers)). The ones that work keep an always-on receiver that writes to a persistent store. The ones that receive on demand lose messages or conflict with the daemon.
+
+- **To check (unverified):**
+  - Do notifications go to every connected client? signal-mcp itself connects too, for contacts and sending, and must not consume or depend on them.
+  - How long does Signal's server queue messages for a device that isn't fetching?
 
 ## 3. Tools, by milestone
 
@@ -79,6 +88,7 @@ The daemon's `--receive-mode` decides when messages are fetched from Signal (ver
 |---|---|---|
 | `about` | Read: version, send switch, daemon version and reachability | 0.1 (exists, daemon part pending) |
 | `list_contacts`, `list_groups` | Read: names and IDs only | 0.1 |
+| (`signal-mcp collect`) | Not a tool: the always-on receiver | 0.2 |
 | `list_conversations` | Read: from the archive, newest first, unread counts | 0.2 |
 | `read_conversation` | Read: messages in one conversation, untrusted-content block, capped | 0.2 |
 | `search_messages` | Read: text search in the archive | 0.2 |
@@ -102,12 +112,13 @@ These steps are done by the owner, by hand. Claude must not run `link` or anythi
 4. **Start the daemon on loopback only:**
 
    ```powershell
-   signal-cli -a +46XXXXXXXXX daemon --tcp 127.0.0.1:7583 --receive-mode manual --ignore-attachments
+   signal-cli -a +46XXXXXXXXX daemon --tcp 127.0.0.1:7583 --receive-mode on-connection --ignore-attachments
    ```
 
    Later, run it from Task Scheduler at log-on (hidden, restart on failure).
 5. **Configure signal-mcp.** Copy `.env.example` to `.env` next to the binary, set `SIGNAL_ACCOUNT`, and leave `SIGNAL_ALLOW_SEND=0`.
-6. **Register the server in Claude Code / Claude Desktop** (see README). For `send_message`, set the client to ask every time.
+6. **Start the collector** (0.2). In Task Scheduler: at log-on, after the daemon, run `signal-mcp.exe collect`, hidden, restarting on failure.
+7. **Register the server in Claude Code / Claude Desktop** (see README). For `send_message`, set the client to ask every time.
 
 **The kill switch:** on the phone, *Settings → Linked devices*, remove "signal-mcp". That stops everything at once, without affecting the phone.
 
@@ -131,10 +142,82 @@ These steps are done by the owner, by hand. Claude must not run `link` or anythi
 
 | # | Question | How to settle it |
 |---|---|---|
-| 1 | How long does the server queue messages for a linked device in manual mode, and does manual mode keep the device "active"? | Stop signal-mcp for a few days during step 2 and see what arrives |
+| 1 | How long does the server queue messages for a linked device that isn't fetching, and do notifications reach every connected client? | Stop the collector for a day during step 2 and see what arrives; connect two clients to the daemon and compare |
 | 2 | Where should the archive live, and in what format? JSON Lines (no new dependency) or SQLite (needs an approved driver)? | Start with JSON Lines in `%LOCALAPPDATA%\signal-mcp`. Measure before changing |
 | 3 | Should the archive be encrypted at rest (DPAPI)? signal-cli's own key folder is not | Owner's decision. The archive is no more sensitive than signal-cli's folder next to it |
 | 4 | Import older history from Signal Desktop's database (read-only, as `signal-export` does)? | Later, and only if the owner wants it. It reads everything Desktop has |
 | 5 | Exact JSON parameter names for `send` to a username, and for `sendReceipt` | Read the JSON schemas in the signal-cli release before 0.3 |
 | 6 | Do Signal's limits (5 linked devices, 30/45-day inactivity) match what the support pages say today? | The support pages could not be fetched (403). Check by hand on signal.org |
-| 7 | Run signal-cli on this machine or on an always-on home server? | This laptop first: the keys stay on one personal machine. A server only if the daemon needs to be always on |
+| 7 | Run signal-cli on this machine or on an always-on home server? | This laptop first: the keys stay on one personal machine. While the laptop is off, messages wait on Signal's server. A server only if those gaps become a problem |
+| 8 | Build signal-mcp, or use an existing server? | Settled for now: build it. See [8](#8-lessons-from-other-signal-mcp-servers) |
+
+## 8. Lessons from other Signal MCP servers
+
+About 20 open-source Signal MCP servers were surveyed in November 2026. The facts below come from their READMEs, code and issues, as reported by that survey. They have not each been re-checked.
+
+### What they look like
+
+- **Almost all use signal-cli,** in one of three ways:
+  - a subprocess per call, which starts a JVM every time (older projects);
+  - the JSON-RPC daemon (newer ones);
+  - signal-cli-rest-api in Docker.
+- **The newer ones link as a secondary device.** The oldest, rymurr/signal-mcp, tells users to register as primary.
+- **A separate family reads Signal Desktop's database,** read-only. Examples: stefanstranger, NathanDai5287 (with Windows DPAPI) and colinmcglynn. None of them can send, and changes to Desktop's schema or key format break them (googlarz/signal-mcp issue #8: `Unknown encryptedKey format`).
+- **The most complete is googlarz/signal-mcp** (Python, active). It has:
+  - 80+ tools, covering nearly everything signal-cli can do;
+  - a SQLite store with full-text search;
+  - an optional background receiver;
+  - import of Signal Desktop history;
+  - a read-only mode.
+
+### What goes wrong
+
+| Failure | Seen in | What signal-mcp does |
+|---|---|---|
+| Messages are acknowledged on the server, then a parse error or crash loses them | daanrongen/signal-mcp #24 (every message lost after signal-cli 0.14 changed its JSON); rymurr keeps one message per batch | The collector stores each raw line before parsing. Parsing has a fuzz test |
+| `receive` conflicts with the daemon's own receiving | joshuawowk; hypernormal, which went send-only because of it | Never call `receive` against the daemon. Only the collector listens |
+| Messages lost on restart (in-memory buffer) or delivered twice | joestump; jeremyschlatter/signal-mcpl #4 | The archive is on disk. Messages are deduplicated on (sender, timestamp) |
+| A long send times out and is reported as failed, although it was delivered | jeremyschlatter/signal-mcpl #5 | A send timeout is reported as **unknown**, never retried automatically |
+| signal-cli updates break things or get accounts unregistered | 0.14 JSON changes; SPQR unregistration in 2026 (signal-cli #1993, #1997) | The fake daemon is built from the release's JSON schemas. `about` reports the daemon's version. signal-cli is updated monthly |
+| Register and link tools exposed to the AI | BarbellDwarf/signal-api-mcp #7, which added a way to switch them off | These tools never exist here (lint and test) |
+| Exposed to the internet (nginx, OIDC) | retog, mbay-ODW | Loopback only |
+
+**No account bans were found** for anyone using these servers. The real account risks come from Signal itself:
+
+- rate limits and captchas on registration and sending (signal-cli #965, #1202, #1631; signal-cli-rest-api #905);
+- registering a PIN-protected number (signal-cli #1417);
+- outdated clients being unregistered.
+
+Linking avoids the registration risks, which is probably why all the newer projects link.
+
+### Ideas borrowed
+
+- **An always-on receiver writing to a persistent store** (googlarz, mbay-ODW). This is the collector above.
+- **A recipient allowlist for sending** (joestump). `SIGNAL_SEND_TO` is a list of contact or group names. Sending to anyone not on it is refused, even with `SIGNAL_ALLOW_SEND=1` (0.3).
+- **Trusted senders, against prompt injection** (joestump). Messages from numbers that are not in the owner's contacts are marked as such in tool output, on top of the untrusted-content block.
+- **A `doctor` check** (googlarz). `signal-mcp doctor` checks the daemon, its version and age, the collector's last write and the archive, without touching the account.
+
+**Not borrowed:**
+
+- out-of-band approval GUIs (jiridudekusy; it needs a 900 s tool timeout);
+- time-limited grants for unattended sending (craft-agent);
+- file sending;
+- everything in googlarz's tool list that changes devices, groups or the profile.
+
+### Why build it instead of using googlarz/signal-mcp
+
+googlarz/signal-mcp is the closest to what the owner wants, and it is actively maintained. But it works against this project's first rule:
+
+- **What it exposes:** almost every signal-cli capability, including devices, groups, profile and webhooks, behind a read-only switch.
+- **What this project exposes:** six tools, and account-level calls are impossible.
+- **Language:** it is written in Python, outside the owner's Go tooling.
+
+**googlarz/signal-mcp is the reference to compare against.** If signal-mcp stalls, the fallback is to run googlarz in read-only mode.
+
+### What none of them do well, and this project aims to
+
+- **Capture every message at least once,** by storing it before parsing.
+- **Work on Windows first.** None of them verifies signal-cli on Windows; only the Desktop-database readers support Windows.
+- **Stop on rate limits and captchas** instead of retrying.
+- **Track the signal-cli version** against Signal's server changes.
+- **Combine all the send guards in one server:** send approval, a recipient allowlist, a send cap, and untrusted-content marking.
