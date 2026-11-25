@@ -4,7 +4,7 @@ How this project is tested, and why. Rules in short: [STANDARDS.md](../STANDARDS
 
 ## Goal
 
-Every change can be verified on any machine, and in CI, **without Signal, without signal-cli, without Java and without a real account**. A real daemon is used only for a final manual check of a feature, on a separate test account first.
+Every change can be verified on any machine, and in CI, **without Signal, without signal-cli, without Java and without a real account**. A real daemon is used only for a final manual check of a feature, in the steps in [design.md — Testing](design.md#5-testing-without-risk).
 
 ## Layers
 
@@ -15,7 +15,7 @@ Every change can be verified on any machine, and in CI, **without Signal, withou
 | Tool (end to end) | A tool as Claude sees it: arguments in, result out | In-memory MCP client ↔ server (`mcp.NewInMemoryTransports`) wired to the fake daemon | CI, every push |
 | Guardrails | The [security guardrails](../STANDARDS.md#security-guardrails) hold | Dedicated tests, see below | CI, every push |
 | Fuzz | Parsing untrusted envelopes never panics or hangs, output stays capped | `go test -fuzz` targets; seed corpus in `testdata/fuzz/` | CI runs the seed corpus; longer runs by hand |
-| Live | The real thing: signal-cli + Signal | `go test -tags live ./...` with `.env`, against a **separate test account** | By hand only |
+| Live | The real thing: signal-cli + Signal | `go test -tags live ./...` with `.env`, on the owner's linked device; sends go to Note to Self only | By hand only |
 
 ## Guardrail tests
 
@@ -45,7 +45,7 @@ Each hard rule has a test that fails if the rule breaks. They live in `internal/
 ./tools/task.ps1 test -Race      # with the race detector (needs cgo: CI on Linux)
 go test ./internal/config -run TestLoadRejects -v
 go test ./internal/signalcli -fuzz FuzzParseEnvelope -fuzztime 60s   # from 0.2
-go test -tags live ./...         # against a real daemon on a test account, needs .env
+go test -tags live ./...         # against the real linked daemon, needs .env
 ```
 
 ## Coverage

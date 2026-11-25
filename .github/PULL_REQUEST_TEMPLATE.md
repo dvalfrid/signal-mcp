@@ -6,7 +6,7 @@ Closes #
 
 ## Testing
 
-<!-- Which tests cover it? Tried against a real signal-cli on the test account? (say if not) -->
+<!-- Which tests cover it? Tried against a real signal-cli (linked, receive-only or Note to Self)? (say if not) -->
 
 ## Checklist
 

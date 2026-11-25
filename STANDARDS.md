@@ -116,9 +116,11 @@ The first rule is the owner's: **nothing this program does may put a Signal acco
 | Level | Tools | Status |
 |---|---|---|
 | Read | list conversations, read messages, list contacts and groups | Allowed (0.1–0.2) |
-| Mark | send read receipts for messages the owner has seen | Not planned. Maybe later, gated like sending |
+| Read more | attachments (listed, saved on request), reactions and receipts received | Planned (0.4) |
+| Visible to others | reactions, read receipts (`mark_read`), attachments from the outbox | Gated like sending (0.5) |
+| Group admin | create, rename, add or remove one member, leave | Gated by `SIGNAL_ALLOW_GROUP_ADMIN=1` and client approval (0.6); not available before then |
 | Send | `send_message`: text to one existing contact or group | Gated: see below (0.3) |
-| Account | register, verify, link, unlink, trust identities, block, profile, PIN, group admin, remote delete | **Never** |
+| Account | register, verify, link, unlink, trust identities, block, profile, PIN, remote delete; in groups: ban, admin rights, permissions, invite links, deleting a group | **Never** |
 
 ### Never
 
@@ -126,12 +128,13 @@ These calls touch the account itself. No tool, no code path and no test helper c
 
 - **`register` / `verify`** with the owner's number. It unregisters the phone. signal-cli is only ever a **linked device**, and the owner links it by hand ([docs/design.md](docs/design.md#4-setup-done-once-by-the-owner)).
 - **Trusting identities.** A changed safety number is reported to the owner and never accepted by code. signal-cli keeps its default, `--trust-new-identities on-first-use`.
-- **Remote delete, block, profile, PIN, devices, group membership or admin changes.** Each of these either can't be undone, is visible to other people, or both.
+- **Remote delete, block, profile, PIN and devices.** Each of these either can't be undone, is visible to other people, or both.
+- **In groups:** banning members, changing admin rights or permissions, invite links, and deleting a group. Ordinary group management (create, rename, add or remove one member, leave) is not in this list. It is gated instead: see the table above and ROADMAP 0.6.
 
 ### Sending
 
 1. **The only way to send is `send_message`.** It sends plain text to **one** recipient, and that recipient must already be in the owner's contacts or groups (looked up, not typed in). It takes no attachments. There is no bulk send, no list of recipients, and no new conversation with an unknown number.
-2. **`send_message` is refused unless `SIGNAL_ALLOW_SEND=1`.** Refused means the tool returns an error. The tool still appears in the tool list.
+2. **`send_message` is refused unless `SIGNAL_ALLOW_SEND=1` and the recipient is listed in `SIGNAL_SEND_TO`.** Refused means the tool returns an error. The tool still appears in the tool list.
 3. **Sends are capped.** At most `SIGNAL_MAX_SENDS` messages per server run (default 10, max 100), with a minimum interval between sends. This guards against a fooled assistant. It also keeps the account far from Signal's spam and rate limits: the Terms of Service forbid bulk and automated messaging.
 4. **The client asks every time.** The MCP client is configured to **always ask** before `send_message` runs (see README). That approval comes from the client, outside Claude's control.
 5. **Only `internal/signalcli` calls signal-cli's send methods.** `forbidigo` rejects them anywhere else.
@@ -181,7 +184,7 @@ Full strategy: [docs/testing.md](docs/testing.md). The rules:
 - Tools are tested end to end through MCP: an in-memory client calls the tool on an in-memory server.
 - Every guardrail has a test that fails if the guardrail breaks.
 - Parsing of daemon output (untrusted input) has fuzz tests.
-- Tests against a real daemon are behind the `live` build tag. They use a separate test account and run by hand only, never in CI.
+- Tests against a real daemon are behind the `live` build tag. They run by hand only, never in CI, and never send to anyone but Note to Self.
 - A bug fix comes with a test that fails without the fix.
 
 ---

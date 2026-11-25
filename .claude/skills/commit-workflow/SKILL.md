@@ -36,7 +36,7 @@ Never commit to `main` directly. Don't branch off another unmerged branch — PR
 ./tools/task.ps1 verify     # zero lint issues, all tests green
 ```
 
-Report the result honestly: **verifierat** (what was observed) or **hypotes** (what would confirm it). If a feature was not tried against a real signal-cli (on the test account), say so.
+Report the result honestly: **verifierat** (what was observed) or **hypotes** (what would confirm it). If a feature was not tried against a real signal-cli (linked, receive-only or Note to Self), say so.
 
 ## 5. Commit
 

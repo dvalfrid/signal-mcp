@@ -50,7 +50,7 @@ Check with `git log --show-signature -1` after your next commit. Recommended: Gi
 
 ### 4. Optional: a real signal-cli
 
-Tests never need Signal or signal-cli. To try the server for real, follow [docs/design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner), **on a separate test account first**. signal-cli's data folder holds the account's keys: it stays on that machine and is never copied or committed, and neither is `.env` (the repository is public, see [STANDARDS.md](STANDARDS.md#public-repository)).
+Tests never need Signal or signal-cli. To try the server for real, follow [docs/design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner), in the steps in [docs/design.md — Testing](docs/design.md#5-testing-without-risk): receive-only first, sending last and to Note to Self. signal-cli's data folder holds the account's keys: it stays on that machine and is never copied or committed, and neither is `.env` (the repository is public, see [STANDARDS.md](STANDARDS.md#public-repository)).
 
 ### Moving between machines
 
