@@ -25,6 +25,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"sync/atomic"
@@ -134,7 +135,22 @@ func (c *Client) call(ctx context.Context, method string, out any) error {
 		return fmt.Errorf("%s: send: %w", method, ctxErr(ctx, err))
 	}
 
-	sc := bufio.NewScanner(conn)
+	if err := readResponse(conn, id, method, out); err != nil {
+		return ctxErr(ctx, err)
+	}
+	return nil
+}
+
+// errNoAnswer is returned when the daemon closes the connection before
+// answering.
+var errNoAnswer = errors.New("signal-cli closed the connection without answering")
+
+// readResponse reads lines from r until the response with id, skipping
+// notifications, and decodes its result into out. Everything it reads comes
+// from the daemon, and through it from other people, so it is fuzzed
+// (FuzzReadResponse).
+func readResponse(r io.Reader, id int64, method string, out any) error {
+	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64<<10), maxLine)
 	for sc.Scan() {
 		var resp response
@@ -156,9 +172,9 @@ func (c *Client) call(ctx context.Context, method string, out any) error {
 		return nil
 	}
 	if err := sc.Err(); err != nil {
-		return fmt.Errorf("%s: read: %w", method, ctxErr(ctx, err))
+		return fmt.Errorf("%s: read: %w", method, err)
 	}
-	return fmt.Errorf("%s: signal-cli closed the connection without answering", method)
+	return fmt.Errorf("%s: %w", method, errNoAnswer)
 }
 
 // ctxErr prefers the context's error (timeout, cancel) over the network
