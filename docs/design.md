@@ -112,12 +112,17 @@ Attachments, reactions and read receipts come later. The owner wants them, so th
 
 These steps are done by the owner, by hand. Claude must not run `link` or anything that touches the account.
 
-1. **Install Java 25.** signal-cli 0.14 requires JRE 25 or newer (verified, changelog): `winget install EclipseAdoptium.Temurin.25.JRE`.
-2. **Install signal-cli.** Download the newest release (0.14.10 on 2026-11-07, verified) from github.com/AsamK/signal-cli/releases. Check its checksum and unpack it, for example to `%LOCALAPPDATA%\Programs\signal-cli`. The Windows x64 native library is bundled (verified, README).
+1. **Install signal-cli with its own Java:** `./tools/install-signal-cli.ps1`.
+   - The script installs into `%LOCALAPPDATA%\Programs\signal-mcp`, needs no admin rights, and puts nothing on PATH.
+   - It downloads the newest signal-cli and verifies its GPG signature against AsamK's pinned key `FA10 826A 7490 7F9E C6BB B7FC 2BA2 CD21 B5B0 9570`. The release signature and the key on github.com/AsamK.gpg were checked against each other on 2026-12-02 (verified).
+   - It downloads a Temurin 25 JRE and checks its SHA-256 from Adoptium's API. signal-cli 0.14 requires Java 25 or newer (verified, changelog).
+   - It writes `signal-cli.cmd`, which starts Java directly with an @argfile. signal-cli's own `.bat` can pass cmd's line-length limit (verified on a long path, 2026-12-02).
+   - It needs `gpg`/`gpgv`, which come with Git for Windows. The signed installer ([10](#10-packaging-one-signed-installer)) removes that need.
+2. *(Step merged into 1.)*
 3. **Link it as a secondary device:**
 
    ```powershell
-   signal-cli link -n "signal-mcp (laptop)"
+   & "$env:LOCALAPPDATA\Programs\signal-mcp\signal-cli.cmd" link -n "signal-mcp (laptop)"
    ```
 
    It prints an `sgnl://linkdevice?...` URI. Turn the URI into a QR code locally, not on a website. Then on the phone: *Settings → Linked devices → +* and scan the code. After that, run `signal-cli -a +46XXXXXXXXX receive` once to sync contacts and groups.
@@ -146,8 +151,8 @@ These steps are done by the owner, by hand. Claude must not run `link` or anythi
 
 ## 6. Keeping it working
 
-- **Update signal-cli every month**, and right away when a release note mentions a server-side change. Releases older than about three months "may not work correctly" (verified, README). In 2026 old clients were unregistered.
-- **Clear signal-cli's temp DLLs.** signal-cli unpacks `signal_jni_amd64.dll` into `%TEMP%\libsignal*` on every start and never cleans up (verified, issue #2012). Running it as one long-lived daemon keeps this small; clear old folders now and then.
+- **Update signal-cli every month**, by running `./tools/install-signal-cli.ps1` again. Also update right away when a release note mentions a server-side change. Releases older than about three months "may not work correctly" (verified, README), and in 2026 old clients were unregistered. The previous version stays as `signal-cli.old` and `jre.old` until the next update.
+- **signal-cli's temp DLLs.** signal-cli unpacks `signal_jni_amd64.dll` into a new `libsignal*` folder on every start and never cleans up (verified, issue #2012). The launcher points Java's temp folder at the install folder's `tmp\` and clears copies that are not in use on each start. That the native library actually lands there has not been seen yet: `--version` does not load it.
 - **`about` will report the daemon's version.** A later version can warn when signal-cli is older than 60 days.
 
 ## 7. Open questions
@@ -281,3 +286,53 @@ Re-check presage when any of these happens, and switch when most of them have:
 Or: signal-cli goes three months without a release while Signal changes something.
 
 Switching is cheap on our side: signal-mcp only talks to `internal/signalcli` over a small JSON-RPC surface (the allow-list), so another engine means one new client package behind the same tools.
+
+## 10. Packaging: one signed installer
+
+The owner's goal is one signed file that installs everything, with nothing to install by hand beforehand: no Java, no Git, no signal-cli. `tools/install-signal-cli.ps1` is the first step towards it. This section is the plan for the rest; nothing here is built yet.
+
+### What goes in it
+
+| Part | Source | Checked at build time by |
+|---|---|---|
+| `signal-mcp.exe` | This repository, built in the release workflow | The build itself |
+| signal-cli | AsamK's GitHub release, pinned version | GPG signature against the pinned fingerprint |
+| Java runtime | Temurin 25 JDK, trimmed with `jlink` to the modules signal-cli needs (found with `jdeps`), so smaller than the full JRE | SHA-256 from Adoptium, pinned |
+| `signal-cli.cmd` and `signal-cli.args` | Generated as the install script does | A smoke test (`--version`) in CI |
+| Licences and source links | signal-cli (GPL-3.0), libsignal inside it (AGPL-3.0), Temurin (GPL-2.0 with Classpath Exception), this project (MIT) | Review |
+
+Verification moves from the user's machine to the build: the user needs no gpg, and every input is pinned in the repository, so each installer can be rebuilt and checked.
+
+### Format
+
+- **A per-user MSI built with WiX.** It installs into the user's profile without admin rights, can be installed with `winget` and managed with Intune, upgrades in place, and uninstalls cleanly.
+- **Alternatives:** Inno Setup is simpler, but gives a non-standard installer. MSIX needs packaging identity and fits a command-line daemon badly.
+- **A new build dependency:** WiX would be a pinned build tool, not a Go dependency. It still needs the owner's approval like any dependency.
+
+### Signing
+
+Windows trusts an installer through Authenticode signatures. Without one, SmartScreen warns on every download. The options:
+
+| Option | Cost | Trusted by | Notes |
+|---|---|---|---|
+| **SignPath Foundation** | Free for open-source projects | Everyone | Needs the repository public, an OSI licence and their review. Fits once the repository is opened |
+| **Azure Artifact Signing** (formerly Trusted Signing) | About 10 USD a month (unverified) | Everyone, with SmartScreen reputation building over time | Needs identity validation. Whether individuals in Sweden qualify is unverified. Signs from GitHub Actions without a hardware token |
+| **An OV code-signing certificate from a CA** | A few hundred EUR a year | Everyone | The key must sit on a hardware token or a cloud HSM, which makes signing in CI harder |
+| **Self-signed** | Free | Only machines where the owner installs the certificate | Fine for the owner's own computers while the repository is private |
+
+Independent of Authenticode, the release workflow can publish **GitHub artifact attestations** (Sigstore). Anyone can then run `gh attestation verify` to check that a file was built by this repository's workflow from a given commit. It costs nothing and doesn't depend on a certificate.
+
+**Proposal:** self-signed plus attestations while the repository is private, then SignPath once it is public.
+
+### Keeping it current
+
+signal-cli must be updated monthly, so the installer must be too:
+
+- A scheduled workflow checks AsamK's releases weekly.
+- On a new release, it opens a PR that bumps the pinned version and verifies the signature.
+- Merging it produces a new signed installer through release-please.
+
+### Before publishing
+
+- **"Signal" is a trademark.** Check Signal's trademark guidelines before the repository and installer are public under the name signal-mcp.
+- **GPL and AGPL obligations.** Distributing signal-cli (GPL-3.0) and libsignal (AGPL-3.0) inside the installer makes this project a distributor. It must point to the exact corresponding source: the tagged signal-cli release, and the libsignal version it uses.
