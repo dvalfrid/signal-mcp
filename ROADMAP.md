@@ -13,11 +13,23 @@ Each milestone is one release. Later milestones widen what Claude may do, so eac
 
 Before starting: the owner has done steps 1–4 of [design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner): signal-cli linked to the owner's account, receive-only, as in [design.md — Testing](docs/design.md#5-testing-without-risk).
 
-- `internal/signalcli`: JSON-RPC 2.0 client over TCP to the daemon. Newline-delimited JSON, request IDs, notifications on a channel, per-call timeout, reconnect.
-- `internal/testutil`: fake daemon that answers from invented fixtures and records every method called.
-- `about` also reports the daemon's version and whether it is reachable.
-- Tools: `list_contacts`, `list_groups`.
-- Guardrail tests: the fake daemon never receives a method outside an allow-list (`version`, `listContacts`, `listGroups`, `subscribeReceive`, `unsubscribeReceive`, later `send`).
+Released as 0.1.0 (2026-12-02), the first signed release.
+
+- ✅ `internal/signalcli`: JSON-RPC 2.0 client over TCP to the daemon. Newline-delimited JSON, request IDs, per-call timeout. One connection per call in place of reconnecting; notifications come with the collector in 0.2.
+- ✅ `internal/testutil`: fake daemon that answers from invented fixtures and records every method called.
+- ✅ `about` also reports the daemon's version and whether it is reachable.
+- ✅ Tools: `list_contacts`, `list_groups`.
+- ✅ Guardrail tests: the fake daemon never receives a method outside an allow-list (`version`, `listContacts`, `listGroups`; `subscribeReceive` and `unsubscribeReceive` join it in 0.2, `send` in 0.3).
+
+## Installer (next release)
+
+One signed file that installs everything, so nothing has to be installed by hand first ([design.md §10](docs/design.md#10-packaging-one-signed-installer)).
+
+- An NSIS installer for Windows x64, as in proton-mail-mcp. It installs per user, without admin rights, into `%LOCALAPPDATA%\Programs\signal-mcp`, and contains signal-mcp, signal-cli and a private Temurin JRE.
+- Its inputs are pinned in `tools/installer-inputs.json` and verified when it is built: signal-cli against AsamK's GPG key, Java against its SHA-256. It is built, signed and smoke-tested in the release workflow, under the same approval.
+- It never links or touches the account. Uninstalling removes the program only.
+- THIRD-PARTY-NOTICES and the GPL-3.0 and AGPL-3.0 texts are shipped with it.
+- **Later:** a weekly workflow that bumps the pinned signal-cli; Java trimmed with `jlink`; daemon autostart and Claude registration after the owner has linked.
 
 ## 0.2 — Read messages
 

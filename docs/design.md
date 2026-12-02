@@ -112,7 +112,7 @@ Attachments, reactions and read receipts come later. The owner wants them, so th
 
 These steps are done by the owner, by hand. Claude must not run `link` or anything that touches the account.
 
-1. **Install signal-cli with its own Java:** `./tools/install-signal-cli.ps1`.
+1. **Install signal-mcp, signal-cli and its own Java:** run the signed installer from the latest release ([10](#10-packaging-one-signed-installer)). It puts the same files in the same folder as the script below, already verified when the installer was built. Without the installer, use `./tools/install-signal-cli.ps1`:
    - The script installs into `%LOCALAPPDATA%\Programs\signal-mcp`, needs no admin rights, and puts nothing on PATH.
    - It downloads the newest signal-cli and verifies its GPG signature against AsamK's pinned key `FA10 826A 7490 7F9E C6BB B7FC 2BA2 CD21 B5B0 9570`. The release signature and the key on github.com/AsamK.gpg were checked against each other on 2026-12-02 (verified).
    - It downloads a Temurin 25 JRE and checks its SHA-256 from Adoptium's API. signal-cli 0.14 requires Java 25 or newer (verified, changelog).
@@ -289,50 +289,40 @@ Switching is cheap on our side: signal-mcp only talks to `internal/signalcli` ov
 
 ## 10. Packaging: one signed installer
 
-The owner's goal is one signed file that installs everything, with nothing to install by hand beforehand: no Java, no Git, no signal-cli. `tools/install-signal-cli.ps1` is the first step towards it. This section is the plan for the rest; nothing here is built yet.
+The owner's goal is one signed file that installs everything, with nothing to install by hand beforehand: no Java, no Git, no signal-cli. Built: `installer/signal-mcp.nsi`, an NSIS installer for Windows x64, the same tool as proton-mail-mcp's installer.
 
 ### What goes in it
 
 | Part | Source | Checked at build time by |
 |---|---|---|
-| `signal-mcp.exe` | This repository, built in the release workflow | The build itself |
-| signal-cli | AsamK's GitHub release, pinned version | GPG signature against the pinned fingerprint |
-| Java runtime | Temurin 25 JDK, trimmed with `jlink` to the modules signal-cli needs (found with `jdeps`), so smaller than the full JRE | SHA-256 from Adoptium, pinned |
-| `signal-cli.cmd` and `signal-cli.args` | Generated as the install script does | A smoke test (`--version`) in CI |
-| Licences and source links | signal-cli (GPL-3.0), libsignal inside it (AGPL-3.0), Temurin (GPL-2.0 with Classpath Exception), this project (MIT) | Review |
+| `signal-mcp.exe` | This repository, built and signed in the release workflow | The build and its Authenticode check |
+| signal-cli | AsamK's GitHub release, version pinned in `tools/installer-inputs.json` | GPG signature against AsamK's pinned fingerprint (`install-signal-cli.ps1 -Stage`) |
+| Java runtime | Temurin 25 JRE, URL and SHA-256 pinned in `tools/installer-inputs.json` | SHA-256 |
+| `signal-cli.cmd` and `signal-cli.args` | Written as the install script writes them. The args come from a template whose `@@HOME@@` the installer fills in, one jar per line, because NSIS reads 1024 characters a line | `signal-cli --version` from the filled-in template, when staging, and again in the CI smoke test |
+| Licences and source links | `THIRD-PARTY-NOTICES.txt` with signal-cli (GPL-3.0), libsignal (AGPL-3.0) and Temurin (GPL-2.0 with Classpath Exception), plus `installer/licenses/` | Review, and a check that the pinned libsignal version is the one inside signal-cli |
 
 Verification moves from the user's machine to the build: the user needs no gpg, and every input is pinned in the repository, so each installer can be rebuilt and checked.
 
-### Format
+### How it behaves
 
-- **A per-user MSI built with WiX.** It installs into the user's profile without admin rights, can be installed with `winget` and managed with Intune, upgrades in place, and uninstalls cleanly.
-- **Alternatives:** Inno Setup is simpler, but gives a non-standard installer. MSIX needs packaging identity and fits a command-line daemon badly.
-- **A new build dependency:** WiX would be a pinned build tool, not a Go dependency. It still needs the owner's approval like any dependency.
+- **Per user.** It needs no admin rights and installs into `%LOCALAPPDATA%\Programs\signal-mcp`, the folder the install script uses, with an uninstall entry in HKCU.
+- **x64 only.** libsignal 0.106.1 inside signal-cli 0.14.10 ships `signal_jni_amd64.dll` and no Windows ARM64 library (verified with `unzip -l`, 2026-12-02). The installer refuses other hosts.
+- **Updates.** Running a newer installer replaces signal-cli and Java whole. It stops with "Retry" if signal-cli is running (silently: it fails with exit 2 and changes nothing). `signal-mcp.exe` is renamed aside if Claude runs it.
+- **No account access.** It never runs `link` or anything else that touches the account, and offers no shortcut to it. The finish page links to [section 4](#4-setup-done-once-by-the-owner).
+- **Uninstalling** removes what it installed. signal-cli's account data (`%USERPROFILE%\.local\share\signal-cli`) and an owner-written `.env` stay. The finish page names the kill switch on the phone.
 
 ### Signing
 
-Windows trusts an installer through Authenticode signatures. Without one, SmartScreen warns on every download. The options:
+The installer is signed in the release workflow's `sign-windows` job, together with the exes, with Code By AB's Azure Artifact Signing. The job runs in the `release-signing` environment, which waits for the owner's approval and logs in by OIDC with no client secret. So a release is still approved once. The job then smoke-tests the signed installer: a silent install into a folder with spaces, `--version` for both programs, and a silent uninstall that must leave nothing behind. The release also has GitHub artifact attestations, which anyone can check with `gh attestation verify`.
 
-| Option | Cost | Trusted by | Notes |
-|---|---|---|---|
-| **SignPath Foundation** | Free for open-source projects | Everyone | Needs the repository public, an OSI licence and their review. Fits once the repository is opened |
-| **Azure Artifact Signing** (formerly Trusted Signing) | About 10 USD a month (unverified) | Everyone, with SmartScreen reputation building over time | Needs identity validation. Whether individuals in Sweden qualify is unverified. Signs from GitHub Actions without a hardware token |
-| **An OV code-signing certificate from a CA** | A few hundred EUR a year | Everyone | The key must sit on a hardware token or a cloud HSM, which makes signing in CI harder |
-| **Self-signed** | Free | Only machines where the owner installs the certificate | Fine for the owner's own computers while the repository is private |
+### Still to do
 
-Independent of Authenticode, the release workflow can publish **GitHub artifact attestations** (Sigstore). Anyone can then run `gh attestation verify` to check that a file was built by this repository's workflow from a given commit. It costs nothing and doesn't depend on a certificate.
-
-**Proposal:** self-signed plus attestations while the repository is private, then SignPath once it is public.
-
-### Keeping it current
-
-signal-cli must be updated monthly, so the installer must be too:
-
-- A scheduled workflow checks AsamK's releases weekly.
-- On a new release, it opens a PR that bumps the pinned version and verifies the signature.
-- Merging it produces a new signed installer through release-please.
+- **Keeping it current.** signal-cli must be updated monthly. A scheduled workflow should check AsamK's releases weekly and open a PR that bumps the pin and verifies the signature. Merging it then produces a new installer through release-please. Until that exists, the pin is bumped by hand.
+- **A smaller Java.** The full JRE is shipped. It could be trimmed with `jlink` to the modules signal-cli needs (found with `jdeps`).
+- **Size.** signal-cli's release carries libsignal for every platform, and the installer is about 165 MB. Shipping signal-cli unchanged keeps its signature meaningful, so this stays as it is for now.
+- **After linking.** Daemon autostart in Task Scheduler, writing `.env` and registering in Claude are still done by hand (section 4).
 
 ### Before publishing
 
-- **"Signal" is a trademark.** Check Signal's trademark guidelines before the repository and installer are public under the name signal-mcp.
-- **GPL and AGPL obligations.** Distributing signal-cli (GPL-3.0) and libsignal (AGPL-3.0) inside the installer makes this project a distributor. It must point to the exact corresponding source: the tagged signal-cli release, and the libsignal version it uses.
+- **"Signal" is a trademark.** Check Signal's trademark guidelines before the installer is published under the name signal-mcp.
+- **GPL and AGPL obligations.** Distributing signal-cli (GPL-3.0) and libsignal (AGPL-3.0) makes this project a distributor. THIRD-PARTY-NOTICES points to the exact corresponding source: the signal-cli tag and the libsignal version inside it. The owner decides whether that suffices.

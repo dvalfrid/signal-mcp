@@ -26,23 +26,26 @@ An MCP server that gives Claude controlled access to your Signal messages, to re
 
 ## Requirements
 
-- Windows 11 (Linux and macOS should work too, but are untested)
-- signal-cli 0.14.10 or newer with Java 25, installed by `tools/install-signal-cli.ps1` (needs Git for Windows for `gpgv`), and linked to your account
+- Windows 11 x64. Windows on ARM isn't supported: signal-cli's Signal library has no build for it. Linux and macOS should work without the installer, but are untested.
+- signal-cli 0.14.10 or newer with Java 25, linked to your account. The installer includes both.
 - An MCP client: Claude Code or Claude Desktop
 
 ## Setup
 
-1. Install signal-cli with its own Java runtime: `./tools/install-signal-cli.ps1`. It verifies every download, needs no admin rights, and is also how you update signal-cli each month.
-2. Link signal-cli as a secondary device and start its daemon on loopback, as described in [docs/design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner).
-3. Build or download `signal-mcp.exe`, and put it in a folder of its own, for example `C:\Tools\signal-mcp\`.
-4. Copy [`.env.example`](.env.example) to `.env` in the same folder and set `SIGNAL_ACCOUNT` to your number in international format.
+1. **Install:** download `signal-mcp_<version>_windows_amd64_setup.exe` from the [latest release](https://github.com/dvalfrid/signal-mcp/releases/latest) and run it.
+   - It installs signal-mcp, signal-cli and a private Java runtime into `%LOCALAPPDATA%\Programs\signal-mcp`, for you only, without admin rights.
+   - It is signed by Code By AB. Its signal-cli was checked against AsamK's GPG signature when the installer was built.
+   - Run a newer installer to update. Stop the signal-cli daemon first.
+   - Without the installer, `./tools/install-signal-cli.ps1` installs signal-cli and Java into the same folder (it needs Git for Windows for `gpgv`), and you put `signal-mcp.exe` there yourself.
+2. **Link signal-cli** as a secondary device, by hand, and start its daemon on loopback, as described in [docs/design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner). The installer never touches your Signal account.
+3. **Configure:** copy `.env.example` to `.env` in the install folder and set `SIGNAL_ACCOUNT` to your number in international format. Uninstalling leaves `.env` in place.
 
 ## Connecting to Claude
 
 **Claude Code**, from any folder:
 
 ```powershell
-claude mcp add --scope user signal -- C:\Tools\signal-mcp\signal-mcp.exe
+claude mcp add --scope user signal -- "$env:LOCALAPPDATA\Programs\signal-mcp\signal-mcp.exe"
 ```
 
 Restart the client. The tools appear under `signal`. Keep your settings in `.env`, not in the client's config, because client configs are often synced or shared.
@@ -55,6 +58,7 @@ Before you turn on `SIGNAL_ALLOW_SEND=1`, make sure the client asks before every
 ./tools/task.ps1 setup     # git hooks (once per clone)
 ./tools/task.ps1 verify    # tidy, fmt-check, lint, test, vuln
 ./tools/task.ps1 build     # bin/signal-mcp.exe
+./tools/task.ps1 installer # the Windows installer (needs NSIS 3 and Git for Windows)
 ```
 
 No test needs Signal, signal-cli or Java. Rules: [STANDARDS.md](STANDARDS.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
