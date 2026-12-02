@@ -18,6 +18,8 @@ Signal has no official API for third-party clients. These are the ways in:
 | signal-cli-rest-api (Docker wrapper around signal-cli) | Yes | Yes | Same as signal-cli, plus Docker and an HTTP API to secure | Not needed: signal-cli's own daemon speaks JSON-RPC |
 | Read Signal Desktop's local database (SQLCipher; key protected with DPAPI on Windows, as `signal-export` does) | Yes, including history | **No** | None on the network side, but it reads every message ever synced, and breaks if Signal changes its key protection | Possible later as a read-only history import, see [7](#7-open-questions) |
 | A separate Signal account (second number) for Claude | Only what people send to that number | Yes | None for the owner's account | Not available: the owner has one phone and one number. signal-cli could hold a second account without a second phone, but it would still need a second number for the verification SMS |
+| **presage** (Rust Signal client library) with a daemon of our own | Yes | Yes | Higher today: open session bugs that reach contacts, no releases, untested on Windows | Not now; see [9](#9-engine-signal-cli-or-presage) for what would change that |
+| A Signal client of our own (Go or Rust, on libsignal) | Yes | Yes | Highest: we would own every protocol bug and every server change | Never: a bug would reach the owner's contacts |
 
 ### How linked devices get messages without taking them from the phone
 
@@ -231,3 +233,51 @@ googlarz/signal-mcp is the closest to what the owner wants, and it is actively m
 - **Stop on rate limits and captchas** instead of retrying.
 - **Track the signal-cli version** against Signal's server changes.
 - **Combine all the send guards in one server:** send approval, a recipient allowlist, a send cap, and untrusted-content marking.
+
+## 9. Engine: signal-cli or presage
+
+signal-cli needs Java, and Signal itself is not one language: the Android app and the server are Java/Kotlin, Desktop is TypeScript, iOS is Swift, and libsignal (the cryptography) is Rust with bindings. signal-cli is Java because it began in 2015 by reusing the Android app's Java service library. So the owner asked whether a non-Java engine would be better. This section records the answer, checked against the projects' repositories, releases, issues and the crates.io API on 2026-12-02.
+
+### The candidates
+
+- **signal-cli** (github.com/AsamK/signal-cli): Java, GPL-3.0. Not made by Signal; built on Signal's libsignal. A GraalVM native build exists, but only for Linux and marked experimental.
+- **presage** (github.com/whisperfish/presage): a Rust library on libsignal, AGPL-3.0, used by the Flare and Whisperfish clients. Its `presage-cli` calls itself "a basic signal CLI to try things out" and the README calls it a demo CLI.
+- **Not considered further:** signald (Java, discontinued), signalmeow from mautrix-signal (Go, but needs cgo and libsignal built in Rust, and is a library inside a Matrix bridge), and writing a client ourselves ([1](#1-options-considered)).
+
+### Comparison
+
+| | presage | signal-cli |
+|---|---|---|
+| Daemon a Go program can talk to | **None.** No daemon, socket or RPC mode; we would write it in Rust | JSON-RPC over a socket. Since 0.14.0 `daemon` needs an explicit channel such as `--tcp` or `--socket` |
+| Releases | No binaries. Last tag 0.7.0 (2025-05-14); main is 0.8.0-dev, used as a git dependency pinned to a commit. Not on crates.io | About one a month in 2026 (0.13.23 in January to 0.14.10 on 2026-11-07), with binaries |
+| Windows | CI runs on Ubuntu only. A Windows build is untested and likely needs cmake, nasm and clang (unverified) | Native library bundled for Windows. Minor issues: temp DLLs (#2012), emoji and Cyrillic in the console (#1627, #1770) |
+| 2026 SPQR change | Fixed in git on 2026-03-08 (presage #386), two days after Signal began enforcing it; users had to move to the new commit | Fixed in 0.14.1 on 2026-03-08; older versions were unregistered (signal-cli #1993, #1997) |
+| Groups, reactions, receipts | Delivery receipts sent since 2026-11-26. Group creation and changes are unmerged PRs (#448, #313, #493); storing reactions is open (#123) | Complete |
+| Open bugs that reach **other people** | Concurrent encrypt/decrypt overwrites sessions, so messages are dropped or decrypted twice (#524). A peer's decryption-error report doesn't reset the session, so the peer stays stuck (#399). First messages to the phone-number identity fail (#394). Messages can be lost between decryption and storage (PRs #476, #499) | None of this kind found among open issues |
+| Safety numbers | Trusts new identities by default (#206); reporting only real changes is an unmerged PR (#449) | `on-first-use` by default; changed keys must be verified |
+| Encryption at rest | SQLCipher, built in | Plain files (unverified) |
+| Maintainers | About 2–3 active (gferon, Schmiddiii, boxdot), about 40 commits from mid-October to late November 2026 | Essentially one: AsamK wrote 68 of about 90 commits since June 2026 |
+
+### Decision
+
+**signal-cli, for now.** The deciding row is the one about bugs that reach other people. presage's open session bugs are the kind that make the owner's contacts see "couldn't decrypt" or safety-number warnings, which is exactly "risking someone's account" in this project's terms. On top of that, presage would mean writing and maintaining a Rust daemon, building on Windows without CI, and tracking git commits instead of releases.
+
+What presage does better, and we lose by choosing signal-cli:
+
+- Encryption at rest. signal-cli's data folder must be protected by the Windows account alone ([STANDARDS.md](../STANDARDS.md#keys-and-personal-data)).
+- More than one maintainer. signal-cli's single maintainer is its biggest risk: if updates stop, Signal's server changes will break it within months. `about` and `doctor` warning about an old signal-cli are the early signal ([ROADMAP.md](../ROADMAP.md)).
+
+### What would make us switch
+
+Re-check presage when any of these happens, and switch when most of them have:
+
+1. Tagged releases with changelogs, ideally on crates.io.
+2. Windows in CI.
+3. #524, #399 and #476/#499 fixed.
+4. Group management (#448) and reactions merged.
+5. A maintained daemon or RPC front end, so we don't own one.
+6. A record of following Signal's server changes as fast as signal-cli.
+
+Or: signal-cli goes three months without a release while Signal changes something.
+
+Switching is cheap on our side: signal-mcp only talks to `internal/signalcli` over a small JSON-RPC surface (the allow-list), so another engine means one new client package behind the same tools.
