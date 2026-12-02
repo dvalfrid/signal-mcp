@@ -24,9 +24,16 @@
     This script never links, registers or otherwise touches a Signal account.
     It only runs `signal-cli --version` to check the installation.
 
+    With -Stage it prepares the same layout for the installer instead
+    (installer/signal-mcp.nsi): from the versions and checksums pinned in
+    tools/installer-inputs.json, never 'latest', into an empty folder. The
+    classpath then goes into signal-cli.args.in with @@HOME@@ in place of the
+    install folder, which the installer fills in on the user's machine.
+
 .EXAMPLE
     ./tools/install-signal-cli.ps1
     ./tools/install-signal-cli.ps1 -SignalCliVersion 0.14.10 -InstallDir D:\signal-mcp
+    ./tools/install-signal-cli.ps1 -Stage build/stage
 #>
 [CmdletBinding()]
 param(
@@ -36,7 +43,11 @@ param(
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'Programs\signal-mcp'),
 
     # Java feature release; signal-cli 0.14 needs 25 or newer.
-    [int]$JavaVersion = 25
+    [int]$JavaVersion = 25,
+
+    # Prepare the installer's files in this (new or empty) folder, from the
+    # pinned inputs. Ignores -SignalCliVersion and -JavaVersion.
+    [string]$Stage = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -102,6 +113,20 @@ if (-not $IsWindows -or [Environment]::Is64BitOperatingSystem -eq $false) {
     throw 'This script installs the Windows x64 build. On Linux and macOS, use your package manager or the signal-cli README.'
 }
 
+$pins = $null
+if ($Stage) {
+    if ((Test-Path $Stage) -and (Get-ChildItem -Force $Stage | Select-Object -First 1)) {
+        throw "The -Stage folder must be new or empty: $Stage"
+    }
+    $pins = Get-Content (Join-Path $PSScriptRoot 'installer-inputs.json') -Raw | ConvertFrom-Json
+    if ($pins.signal_cli.key_fingerprint -ne $SignalCliKeyFingerprint) {
+        throw 'tools/installer-inputs.json pins a different signal-cli key than this script. Both change together, after checking the new key.'
+    }
+    $SignalCliVersion = $pins.signal_cli.version
+    New-Item -ItemType Directory -Force $Stage | Out-Null
+    $InstallDir = (Resolve-Path $Stage).Path
+}
+
 New-Item -ItemType Directory -Force $InstallDir | Out-Null
 $work = Join-Path $InstallDir ".download-$PID"
 New-Item -ItemType Directory $work | Out-Null
@@ -136,17 +161,25 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Unpacking signal-cli failed.' }
 
     # --- Java -------------------------------------------------------------
-    Write-Step "Looking up Eclipse Temurin $JavaVersion JRE"
-    $assets = Invoke-RestMethod -UseBasicParsing -Uri ("https://api.adoptium.net/v3/assets/latest/$JavaVersion/hotspot" +
-        '?os=windows&architecture=x64&image_type=jre&vendor=eclipse')
-    $pkg = $assets[0].binary.package
-    $jreVersion = $assets[0].version.openjdk_version
+    if ($pins) {
+        # Pinned: the URL and the checksum both come from the repository.
+        $jreVersion = $pins.java.version
+        $jreUrl = $pins.java.url
+        $jreSha = $pins.java.sha256
+    } else {
+        Write-Step "Looking up Eclipse Temurin $JavaVersion JRE"
+        $assets = Invoke-RestMethod -UseBasicParsing -Uri ("https://api.adoptium.net/v3/assets/latest/$JavaVersion/hotspot" +
+            '?os=windows&architecture=x64&image_type=jre&vendor=eclipse')
+        $jreVersion = $assets[0].version.openjdk_version
+        $jreUrl = $assets[0].binary.package.link
+        $jreSha = $assets[0].binary.package.checksum
+    }
 
     Write-Step "Downloading Java $jreVersion"
-    $zip = Join-Path $work $pkg.name
-    Get-File $pkg.link $zip
+    $zip = Join-Path $work 'jre.zip'
+    Get-File $jreUrl $zip
     $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash
-    if ($hash -ne $pkg.checksum.ToUpperInvariant()) {
+    if ($hash -ne $jreSha.ToUpperInvariant()) {
         throw 'The Java download does not match its SHA-256 checksum. Nothing was installed.'
     }
     $jreStage = Join-Path $work 'jre-unpacked'
@@ -175,6 +208,37 @@ try {
     if ($jvmOpts) { $argLines += ($jvmOpts -split '\s+' | Where-Object { $_ }) }
     $argLines += '-classpath', ('"' + ($jars -join ';') + '"'), $mainClass
     Set-Content -Path (Join-Path $InstallDir 'signal-cli.args') -Value $argLines -Encoding ascii
+
+    if ($pins) {
+        # THIRD-PARTY-NOTICES names this libsignal version as the source to
+        # get: it must be the one inside the signal-cli release.
+        $libsignalJar = "libsignal-client-$($pins.signal_cli.libsignal_version).jar"
+        if (-not (Test-Path (Join-Path $InstallDir "signal-cli\lib\$libsignalJar"))) {
+            throw "signal-cli $version does not contain ${libsignalJar}: update libsignal_version in tools/installer-inputs.json."
+        }
+        # For the installer: the same arguments with @@HOME@@ for the install
+        # folder, filled in (with forward slashes) at install time. NSIS
+        # reads at most 1024 characters a line, so the classpath has one jar
+        # per line: in an argfile, a quoted argument whose line ends in a
+        # backslash goes on at the next line, without its leading spaces.
+        $homeFwd = $InstallDir.Replace('\', '/')
+        $relJars = $jars | ForEach-Object { $_.Replace($homeFwd, '@@HOME@@') }
+        $template = @()
+        if ($jvmOpts) { $template += ($jvmOpts -split '\s+' | Where-Object { $_ }) }
+        $template += '-classpath'
+        for ($i = 0; $i -lt $relJars.Count; $i++) {
+            $line = if ($i -eq 0) { '"' } else { '  ' }
+            $line += $relJars[$i]
+            $line += if ($i -eq $relJars.Count - 1) { '"' } else { ';\' }
+            $template += $line
+        }
+        $template += $mainClass
+        Set-Content -Path (Join-Path $InstallDir 'signal-cli.args.in') -Value $template -Encoding ascii
+        # The check below then runs signal-cli from the template, filled in
+        # as the installer does, so a template Java can't read fails here.
+        $template | ForEach-Object { $_.Replace('@@HOME@@', $homeFwd) } |
+            Set-Content -Path (Join-Path $InstallDir 'signal-cli.args') -Encoding ascii
+    }
 
     # The launcher uses the private Java and keeps signal-cli's unpacked
     # native library out of %TEMP% (signal-cli issue #2012), clearing old
@@ -206,6 +270,14 @@ $launcherPath = Join-Path $InstallDir 'signal-cli.cmd'
 $reported = & $launcherPath --version 2>&1 | Select-Object -Last 1
 if ($LASTEXITCODE -ne 0 -or "$reported" -notmatch [regex]::Escape($version)) {
     throw "signal-cli did not start correctly: $reported"
+}
+if ($Stage) {
+    # The installer writes signal-cli.args for its own folder; the check
+    # above left a tmp folder behind.
+    Remove-Item (Join-Path $InstallDir 'signal-cli.args')
+    Remove-Item -Recurse -Force (Join-Path $InstallDir 'tmp') -ErrorAction SilentlyContinue
+    Write-Host "Staged for the installer: $reported, Java $jreVersion, in $InstallDir" -ForegroundColor Green
+    return
 }
 Write-Host "Installed: $reported, Java $jreVersion" -ForegroundColor Green
 Write-Host "Launcher:  $launcherPath"

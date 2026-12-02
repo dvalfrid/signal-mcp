@@ -106,6 +106,7 @@ Closes #N
 - Release Please keeps a release PR open. Merging it tags `vX.Y.Z`, creates the GitHub release and builds binaries for Windows, macOS and Linux with `SHA256SUMS.txt`.
 - The version is embedded in the binary from the tag (`-X main.version`).
 - **Signing happens only for a release or an RC.** `release.yml` is the only workflow that signs. It runs for a tag, and waits for the owner to approve the `release-signing` environment (Actions → the release run → Review deployments) before the Windows binaries are signed with Code By AB's Azure Artifact Signing and anything is published.
+- **The installer's inputs** are pinned in `tools/installer-inputs.json`: the signal-cli version and libsignal version inside it, and the Temurin JRE's URL and SHA-256. To bump signal-cli, change the version (and libsignal's, if the build says it differs), then build an RC. The signing key's fingerprint lives in both this file and `install-signal-cli.ps1`, and changing it is a guardrail change.
 - **Release candidates** (`vX.Y.Z-rc.N`) are GitHub pre-releases, built and signed like a release but never Latest. Create one with `gh release create … --prerelease --latest=false`, then run `gh workflow run release.yml -f tag=<tag>`. The `/pre-release` skill has the steps.
 
 ## Continuous integration
@@ -118,7 +119,7 @@ Closes #N
 | `fuzz.yml` | Weekly, by hand | `go test -fuzz` on the code that reads untrusted input, 10 minutes per target; a crasher is kept as an artifact |
 | `pages.yml` | Push to `main` that changes `site/` or `assets/` | Publishes the website to GitHub Pages (signal-mcp.codeby.se) |
 | `release-please.yml` | Push to `main` | Release PR, tag, then dispatches `release.yml` |
-| `release.yml` | Dispatched per tag (release or RC) | Cross-platform build. Windows exes are signed with Azure Artifact Signing in the `release-signing` environment, which waits for the owner's approval and logs in by OIDC with no client secret. Then checksums, attestation and upload to the release |
+| `release.yml` | Dispatched per tag (release or RC) | Cross-platform build. Windows exes are signed with Azure Artifact Signing in the `release-signing` environment, which waits for the owner's approval and logs in by OIDC with no client secret. The same job builds the x64 installer from the pinned inputs in `tools/installer-inputs.json`, signs it and smoke-tests it (silent install, `--version`, uninstall). Then checksums, attestation and upload to the release |
 | Dependabot | Weekly | Grouped updates for actions, Go modules and pinned tools; no majors |
 
 All actions are pinned to a commit SHA, with the version in a comment.

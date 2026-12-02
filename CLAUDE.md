@@ -22,6 +22,7 @@ Sister project, same structure and tooling: proton-mail-mcp.
 ./tools/task.ps1 lint       # golangci-lint, zero issues required
 ./tools/task.ps1 test       # all tests
 ./tools/task.ps1 build      # bin/signal-mcp.exe
+./tools/task.ps1 installer  # Windows x64 installer (NSIS 3; stages signal-cli + Java from tools/installer-inputs.json)
 ./tools/task.ps1 setup      # install git hooks (first time)
 ```
 
@@ -103,4 +104,5 @@ Claude (MCP client) ──stdio──► cmd/signal-mcp ──► internal/serve
 | `internal/server/` | MCP server and tools. `testdata/tools.golden.json` is the tool snapshot |
 | `internal/signalcli/` | (0.1) JSON-RPC client. The only package that may call send methods |
 | `internal/testutil/` | (0.1) fake signal-cli daemon |
+| `installer/` | NSIS installer (signal-mcp + signal-cli + JRE, x64, per user). Never links or touches the account. Inputs pinned in `tools/installer-inputs.json` |
 | `docs/` | `design.md` (options, risks, setup, open questions), `testing.md` |

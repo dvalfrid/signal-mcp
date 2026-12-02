@@ -102,13 +102,13 @@ jobs:
   # workflow is dispatched for a tag and nothing else signs. The job runs in
   # the release-signing environment, which waits for the owner's approval and
   # alone can log in to Azure, by OIDC, so there is no client secret.
-  # The installer with signal-cli and Java (docs/design.md section 10) will
-  # be built and signed in this job too, so a release is approved once.
+  # The installer with signal-cli and Java (docs/design.md section 10) is
+  # built and signed in this job too, so a release is approved once.
   sign-windows:
-    name: Sign Windows binaries
+    name: Sign Windows binaries and installer
     needs: build
-    # windows-2022, not -latest: it has NSIS 3 installed, for the coming
-    # installer, so nothing will need downloading to build it.
+    # windows-2022, not -latest: it has NSIS 3 installed for the installer,
+    # and gpg (with Git) for checking signal-cli's signature.
     runs-on: windows-2022
     environment: release-signing
     permissions:
@@ -116,7 +116,7 @@ jobs:
       id-token: write
 
     steps:
-      # The task runner (and later the installer script), at the tag.
+      # The task runner, the installer script and its pinned inputs, at the tag.
       - name: Checkout tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -195,6 +195,81 @@ jobs:
         with:
           name: dist-windows-signed
           path: dist/*.zip
+          if-no-files-found: error
+
+      # The installer packs the amd64 exe signed above, with signal-cli and
+      # Java from tools/installer-inputs.json: signal-cli checked against
+      # AsamK's pinned GPG key, Java against its pinned SHA-256. x64 only:
+      # libsignal has no Windows ARM64 library.
+      - name: Build installer
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          $version = $env:TAG.TrimStart('v')
+          $name = "signal-mcp_${version}_windows_amd64"
+          New-Item -ItemType Directory -Force installers | Out-Null
+          ./tools/task.ps1 installer -Version $version -Src "unpacked/$name" -Out "installers/${name}_setup.exe"
+
+      - name: Sign installer
+        uses: Azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: https://neu.codesigning.azure.net/
+          signing-account-name: rigstats-codesign
+          certificate-profile-name: RIGStats
+          files-folder: ${{ github.workspace }}\installers
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+
+      - name: Check installer signature
+        shell: pwsh
+        run: |
+          $exes = Get-ChildItem installers -Filter *.exe
+          if ($exes.Count -ne 1) { throw "expected 1 installer, found $($exes.Count)" }
+          $s = Get-AuthenticodeSignature $exes[0].FullName
+          "$($exes[0].Name): $($s.Status) $($s.SignerCertificate.Subject)"
+          if ($s.Status -ne 'Valid') { throw "Not validly signed: $($exes[0].FullName) ($($s.Status))" }
+
+      # Installs silently into a folder with spaces, runs both programs (only
+      # --version: nothing touches an account), then uninstalls.
+      - name: Smoke test installer
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem installers -Filter *.exe)[0].FullName
+          $dir = Join-Path $env:RUNNER_TEMP 'smoke test\signal-mcp'
+          $p = Start-Process $setup -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "install failed: exit $($p.ExitCode)" }
+          $v = & "$dir\signal-cli.cmd" --version 2>&1 | Select-Object -Last 1
+          "$v"
+          if ($LASTEXITCODE -ne 0 -or "$v" -notmatch '^signal-cli ') { throw "signal-cli did not start: $v" }
+          $v = & "$dir\signal-mcp.exe" -version 2>&1
+          "$v"
+          if ($LASTEXITCODE -ne 0 -or "$v" -notmatch '^signal-mcp ') { throw "signal-mcp did not start: $v" }
+          # _?= runs the uninstaller in place and waits for it.
+          $p = Start-Process "$dir\uninstall.exe" -ArgumentList '/S', "_?=$dir" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "uninstall failed: exit $($p.ExitCode)" }
+          $left = Get-ChildItem -Force $dir | Where-Object Name -NE 'uninstall.exe'
+          if ($left) { throw "uninstall left: $($left.Name -join ', ')" }
+          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\signal-mcp') { throw 'uninstall left its registry key' }
+          'installed, started and uninstalled cleanly'
+
+      - name: Upload signed installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist-windows-installer
+          path: installers/*.exe
           if-no-files-found: error
 
   publish:

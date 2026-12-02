@@ -1,0 +1,26 @@
+signal-mcp {{VERSION}} - third-party software in this installation
+====================================================================
+
+signal-mcp itself is MIT-licensed (LICENSE). This installation also contains
+the following programs, unchanged, each under its own licence.
+
+signal-cli {{SIGNAL_CLI}}  (folder signal-cli\)
+  By AsamK and contributors. Licence: GNU GPL version 3 (licenses\GPL-3.0.txt).
+  Downloaded from https://github.com/AsamK/signal-cli/releases/tag/v{{SIGNAL_CLI}}
+  and checked against AsamK's GPG signature (key {{SIGNAL_CLI_KEY}}).
+  Corresponding source: https://github.com/AsamK/signal-cli/tree/v{{SIGNAL_CLI}}
+
+libsignal {{LIBSIGNAL}}  (inside signal-cli, lib\libsignal-client-{{LIBSIGNAL}}.jar)
+  By Signal Messenger, LLC. Licence: GNU AGPL version 3 (licenses\AGPL-3.0.txt).
+  Corresponding source: https://github.com/signalapp/libsignal/tree/v{{LIBSIGNAL}}
+
+The other libraries in signal-cli\lib come with signal-cli; their licences are
+listed in signal-cli's repository.
+
+Eclipse Temurin {{JAVA}}  (folder jre\)
+  By the Eclipse Adoptium project. Licence: GNU GPL version 2 with the
+  Classpath Exception; the full notices are in jre\legal and jre\NOTICE.
+  Source: https://github.com/adoptium/jdk25u
+
+signal-mcp is not affiliated with, endorsed by or supported by Signal, the
+Signal Technology Foundation or Signal Messenger, LLC.
