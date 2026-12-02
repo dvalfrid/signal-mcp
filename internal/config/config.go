@@ -87,7 +87,7 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	var errs []error
 	switch {
 	case cfg.Account == "":
-		errs = append(errs, fmt.Errorf("%s is not set: the number of the Signal account signal-cli is linked to, e.g. +46701234567", EnvAccount))
+		errs = append(errs, fmt.Errorf("%s is not set: the number of the Signal account signal-cli is linked to, e.g. +46701740605", EnvAccount))
 	case !e164.MatchString(cfg.Account):
 		// The value is not echoed back: it is the owner's phone number.
 		errs = append(errs, fmt.Errorf("%s is not a number in international format (+ and digits)", EnvAccount))

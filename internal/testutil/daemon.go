@@ -40,7 +40,7 @@ type Daemon struct {
 
 // Invented fixtures. Never use real numbers, names or group IDs.
 const (
-	ContactNumber = "+46700000001"
+	ContactNumber = "+46701740606"
 	GroupID       = "Z3JvdXAtaWQtZXhhbXBsZQ=="
 	Version       = "0.14.10"
 )
@@ -68,7 +68,7 @@ func NewDaemon(t *testing.T) *Daemon {
 				"profile": map[string]any{"givenName": "Alice", "familyName": "E.", "about": ""},
 			},
 			{
-				"number": "+46700000002", "uuid": "00000000-0000-4000-8000-000000000002",
+				"number": "+46701740607", "uuid": "00000000-0000-4000-8000-000000000002",
 				"name": "", "isBlocked": true, "profile": nil,
 			},
 		}, nil

@@ -15,7 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const testAccount = "+46700000000" // not a real subscriber; never use a real number in tests
+const testAccount = "+46701740605" // PTS reserves 070-1740605 to 070-1740699 for fiction: never a real subscriber
 
 // TestBinaryOverStdio builds the real binary and drives it the way an MCP
 // client does: over stdin/stdout, configured by a .env file. It catches
