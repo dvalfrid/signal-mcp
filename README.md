@@ -1,5 +1,9 @@
 # signal-mcp
 
+<img src="assets/png/icon-128.png" alt="" width="96" align="right">
+
+Website: [signal-mcp.codeby.se](https://signal-mcp.codeby.se)
+
 An MCP server that gives Claude controlled access to your Signal messages, to read them and (if you switch it on) to send replies. It works through [signal-cli](https://github.com/AsamK/signal-cli) running on your own machine as a **linked device**, the way Signal Desktop is, so your phone stays the primary device. You can remove the linked device from the phone at any time.
 
 > **Status: foundation.** The MCP server, configuration and guardrail tests are in place. Reading and sending are not implemented yet. See [ROADMAP.md](ROADMAP.md) and [docs/design.md](docs/design.md).

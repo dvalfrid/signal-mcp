@@ -114,6 +114,7 @@ Closes #N
 | `codeql.yml` | Push, PR, weekly | CodeQL for Go and Actions |
 | `audit.yml` | Weekly | `govulncheck` against the current `go.sum` |
 | `fuzz.yml` | Weekly, by hand | `go test -fuzz` on the code that reads untrusted input, 10 minutes per target; a crasher is kept as an artifact |
+| `pages.yml` | Push to `main` that changes `site/` or `assets/` | Publishes the website to GitHub Pages (signal-mcp.codeby.se) |
 | `release-please.yml` | Push to `main` | Release PR, tag, then dispatches `release.yml` |
 | `release.yml` | Dispatched per tag | Cross-platform build, checksums, upload to the release |
 | Dependabot | Weekly | Grouped updates for actions, Go modules and pinned tools; no majors |
