@@ -16,21 +16,22 @@ An MCP server that gives Claude controlled access to your Signal messages, to re
 | Tool | What it does | Status |
 |---|---|---|
 | `about` | Version, and whether sending is on | ✅ |
-| `list_contacts`, `list_groups` | Names and IDs | 0.1 |
+| `list_contacts`, `list_groups` | Names and IDs | ✅ (0.1) |
 | `list_conversations`, `read_conversation`, `search_messages` | Read received messages | 0.2 |
 | `send_message` | Send text to one existing contact or group, gated | 0.3 |
 
 ## Requirements
 
 - Windows 11 (Linux and macOS should work too, but are untested)
-- Java 25 (JRE) and signal-cli 0.14.10 or newer, linked to your account ([docs/design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner))
+- signal-cli 0.14.10 or newer with Java 25, installed by `tools/install-signal-cli.ps1` (needs Git for Windows for `gpgv`), and linked to your account
 - An MCP client: Claude Code or Claude Desktop
 
 ## Setup
 
-1. Set up signal-cli as a linked device and start its daemon on loopback, as described in [docs/design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner).
-2. Build or download `signal-mcp.exe`, and put it in a folder of its own, for example `C:\Tools\signal-mcp\`.
-3. Copy [`.env.example`](.env.example) to `.env` in the same folder and set `SIGNAL_ACCOUNT` to your number in international format.
+1. Install signal-cli with its own Java runtime: `./tools/install-signal-cli.ps1`. It verifies every download, needs no admin rights, and is also how you update signal-cli each month.
+2. Link signal-cli as a secondary device and start its daemon on loopback, as described in [docs/design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner).
+3. Build or download `signal-mcp.exe`, and put it in a folder of its own, for example `C:\Tools\signal-mcp\`.
+4. Copy [`.env.example`](.env.example) to `.env` in the same folder and set `SIGNAL_ACCOUNT` to your number in international format.
 
 ## Connecting to Claude
 
