@@ -10,5 +10,6 @@
       "package-name": "signal-mcp",
       "changelog-path": "CHANGELOG.md"
     }
-  }
+  },
+  "include-component-in-tag": false
 }
