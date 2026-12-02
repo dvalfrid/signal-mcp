@@ -105,6 +105,8 @@ Closes #N
 - [Semantic Versioning](https://semver.org/). Before 1.0, a breaking change bumps the minor version (0.1 → 0.2) and a feature bumps the minor too.
 - Release Please keeps a release PR open. Merging it tags `vX.Y.Z`, creates the GitHub release and builds binaries for Windows, macOS and Linux with `SHA256SUMS.txt`.
 - The version is embedded in the binary from the tag (`-X main.version`).
+- **Signing happens only for a release or an RC.** `release.yml` is the only workflow that signs. It runs for a tag, and waits for the owner to approve the `release-signing` environment (Actions → the release run → Review deployments) before the Windows binaries are signed with Code By AB's Azure Artifact Signing and anything is published.
+- **Release candidates** (`vX.Y.Z-rc.N`) are GitHub pre-releases, built and signed like a release but never Latest. Create one with `gh release create … --prerelease --latest=false`, then run `gh workflow run release.yml -f tag=<tag>`. The `/pre-release` skill has the steps.
 
 ## Continuous integration
 
@@ -114,7 +116,7 @@ Closes #N
 | `codeql.yml` | Push, PR, weekly | CodeQL for Go and Actions (when the repo is public) |
 | `audit.yml` | Weekly | `govulncheck` against the current `go.sum` |
 | `release-please.yml` | Push to `main` | Release PR, tag, then dispatches `release.yml` |
-| `release.yml` | Dispatched per tag | Cross-platform build, checksums, upload to the release |
+| `release.yml` | Dispatched per tag (release or RC) | Cross-platform build. Windows exes are signed with Azure Artifact Signing in the `release-signing` environment, which waits for the owner's approval and logs in by OIDC with no client secret. Then checksums, attestation and upload to the release |
 | Dependabot | Weekly | Grouped updates for actions, Go modules and pinned tools; no majors |
 
 All actions are pinned to a commit SHA, with the version in a comment.
