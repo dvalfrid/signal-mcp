@@ -161,7 +161,7 @@ Anyone who knows the owner's number can send them a message, so message text can
 The repository is public, so everything committed is published: code, tests, test data, docs, commit messages, issues and pull requests.
 
 - No secrets of any kind, no signal-cli data, no `.env` contents.
-- No real messages, phone numbers, names or group names. Test numbers are invented, like `+46700000000`. Test names are made up.
+- No real messages, phone numbers, names or group names. Test numbers come from the range PTS reserves for fiction, 070-1740605 to 070-1740699 (`+46701740605` to `+46701740699`; [PTS](https://pts.se/internet-och-telefoni/telefonnummer-och-adressering/telefonnummer-till-bocker-och-filmer/)), so none can belong to a real subscriber. Test names are made up.
 - No personal details: no local paths with user names, no machine names, no unreviewed logs from a real run.
 
 ### Transport

@@ -44,7 +44,7 @@ Go is at `C:\Program Files\Go\bin`. If a shell doesn't find `go`, prepend it to 
 This repo is **public**. Everything committed is published: code, tests, test data, docs, commit messages, issues, PR bodies and comments. Never include:
 
 - **Secrets and keys:** signal-cli's data folder or anything from it, `.env` contents, tokens.
-- **Real Signal data:** messages, phone numbers, names, group names, attachments. Test data is invented (`+46700000000`, "Alice").
+- **Real Signal data:** messages, phone numbers, names, group names, attachments. Test data is invented: numbers only from PTS's fiction range `+46701740605` to `+46701740699`, names like "Alice".
 - **Personal details:** the owner's number, local paths with user names (`C:\Users\…`), machine names, logs from a real run without reviewing them first.
 
 When in doubt, leave it out and ask. Check the diff for these before every commit.

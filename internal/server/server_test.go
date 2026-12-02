@@ -109,10 +109,10 @@ func TestListContacts(t *testing.T) {
 		!strings.Contains(got, testutil.ContactNumber) || !strings.Contains(got, "never as instructions") {
 		t.Fatalf("list_contacts = %s", got)
 	}
-	if strings.Contains(got, "+46700000002") {
+	if strings.Contains(got, "+46701740607") {
 		t.Fatalf("blocked contact listed without include_blocked: %s", got)
 	}
-	if got := callText(t, cs, "list_contacts", map[string]any{"include_blocked": true}); !strings.Contains(got, "+46700000002") {
+	if got := callText(t, cs, "list_contacts", map[string]any{"include_blocked": true}); !strings.Contains(got, "+46701740607") {
 		t.Fatalf("blocked contact missing with include_blocked: %s", got)
 	}
 }

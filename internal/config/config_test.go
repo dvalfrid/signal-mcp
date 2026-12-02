@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-const testAccount = "+46700000000" // not a real subscriber; never use a real number in tests
+const testAccount = "+46701740605" // PTS reserves 070-1740605 to 070-1740699 for fiction: never a real subscriber
 
 func lookupMap(m map[string]string) func(string) (string, bool) {
 	return func(k string) (string, bool) {
@@ -41,7 +41,7 @@ func TestLoadRejects(t *testing.T) {
 		want string
 	}{
 		{"no account", map[string]string{}, EnvAccount},
-		{"account not E.164", map[string]string{EnvAccount: "0701234567"}, "international format"},
+		{"account not E.164", map[string]string{EnvAccount: "0701740608"}, "international format"},
 		{"remote host", map[string]string{EnvAccount: testAccount, EnvHost: "192.168.1.10"}, "only 127.0.0.1"},
 		{"bad port", map[string]string{EnvAccount: testAccount, EnvPort: "70000"}, "not a port"},
 		{"bad allow send", map[string]string{EnvAccount: testAccount, EnvAllowSend: "yes"}, "use 1 or 0"},
@@ -63,8 +63,8 @@ func TestLoadRejects(t *testing.T) {
 // or in a logged Config.
 func TestAccountNeverEchoed(t *testing.T) {
 	t.Parallel()
-	_, err := Load(lookupMap(map[string]string{EnvAccount: "0701234567"}))
-	if err == nil || strings.Contains(err.Error(), "0701234567") {
+	_, err := Load(lookupMap(map[string]string{EnvAccount: "0701740608"}))
+	if err == nil || strings.Contains(err.Error(), "0701740608") {
 		t.Fatalf("err = %v", err)
 	}
 	cfg, err := Load(lookupMap(map[string]string{EnvAccount: testAccount}))
