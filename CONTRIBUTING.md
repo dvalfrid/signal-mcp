@@ -111,8 +111,9 @@ Closes #N
 | Workflow | When | What |
 |---|---|---|
 | `verify.yml` | Every push to `main` and every PR | Full `verify` on Linux with `-race` (**required**), tests and build on Windows |
-| `codeql.yml` | Push, PR, weekly | CodeQL for Go and Actions (when the repo is public) |
+| `codeql.yml` | Push, PR, weekly | CodeQL for Go and Actions |
 | `audit.yml` | Weekly | `govulncheck` against the current `go.sum` |
+| `fuzz.yml` | Weekly, by hand | `go test -fuzz` on the code that reads untrusted input, 10 minutes per target; a crasher is kept as an artifact |
 | `release-please.yml` | Push to `main` | Release PR, tag, then dispatches `release.yml` |
 | `release.yml` | Dispatched per tag | Cross-platform build, checksums, upload to the release |
 | Dependabot | Weekly | Grouped updates for actions, Go modules and pinned tools; no majors |
