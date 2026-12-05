@@ -4,15 +4,21 @@ signal-mcp {{VERSION}} - third-party software in this installation
 signal-mcp itself is MIT-licensed (LICENSE). This installation also contains
 the following programs, unchanged, each under its own licence.
 
+The corresponding source of signal-cli and libsignal is attached to the same
+release as this installer, next to it:
+  https://github.com/dvalfrid/signal-mcp/releases/tag/v{{VERSION}}
+
 signal-cli {{SIGNAL_CLI}}  (folder signal-cli\)
   By AsamK and contributors. Licence: GNU GPL version 3 (licenses\GPL-3.0.txt).
   Downloaded from https://github.com/AsamK/signal-cli/releases/tag/v{{SIGNAL_CLI}}
   and checked against AsamK's GPG signature (key {{SIGNAL_CLI_KEY}}).
-  Corresponding source: https://github.com/AsamK/signal-cli/tree/v{{SIGNAL_CLI}}
+  Corresponding source: signal-cli-{{SIGNAL_CLI}}-source.tar.gz in that release,
+  the same as https://github.com/AsamK/signal-cli/tree/v{{SIGNAL_CLI}}
 
 libsignal {{LIBSIGNAL}}  (inside signal-cli, lib\libsignal-client-{{LIBSIGNAL}}.jar)
   By Signal Messenger, LLC. Licence: GNU AGPL version 3 (licenses\AGPL-3.0.txt).
-  Corresponding source: https://github.com/signalapp/libsignal/tree/v{{LIBSIGNAL}}
+  Corresponding source: libsignal-{{LIBSIGNAL}}-source.tar.gz in that release,
+  the same as https://github.com/signalapp/libsignal/tree/v{{LIBSIGNAL}}
 
 The other libraries in signal-cli\lib come with signal-cli; their licences are
 listed in signal-cli's repository.
@@ -20,7 +26,12 @@ listed in signal-cli's repository.
 Eclipse Temurin {{JAVA}}  (folder jre\)
   By the Eclipse Adoptium project. Licence: GNU GPL version 2 with the
   Classpath Exception; the full notices are in jre\legal and jre\NOTICE.
-  Source: https://github.com/adoptium/jdk25u
+  Source: https://github.com/adoptium/jdk25u, tag jdk-{{JAVA}}.
+  Written offer: for at least three years from the date this release was
+  published, Code By AB will give anyone who asks a complete machine-readable
+  copy of the corresponding source of this Temurin build, for no more than
+  the cost of making and sending the copy. Ask by opening an issue at
+  https://github.com/dvalfrid/signal-mcp/issues.
 
 signal-mcp is not affiliated with, endorsed by or supported by Signal, the
 Signal Technology Foundation or Signal Messenger, LLC.

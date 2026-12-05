@@ -325,4 +325,7 @@ The installer is signed in the release workflow's `sign-windows` job, together w
 ### Before publishing
 
 - **"Signal" is a trademark.** Check Signal's trademark guidelines before the installer is published under the name signal-mcp.
-- **GPL and AGPL obligations.** Distributing signal-cli (GPL-3.0) and libsignal (AGPL-3.0) makes this project a distributor. THIRD-PARTY-NOTICES points to the exact corresponding source: the signal-cli tag and the libsignal version inside it. The owner decides whether that suffices.
+- **GPL and AGPL obligations.** Distributing signal-cli (GPL-3.0), libsignal (AGPL-3.0) and Temurin (GPL-2.0 with the Classpath Exception) makes this project a distributor. How the source is offered (not legal advice):
+  - **signal-cli and libsignal:** the release workflow attaches their source at the pinned tags to every release, next to the installer: the same place, as GPLv3 section 6(d) asks. A link upstream alone would leave us dependent on the tag staying there.
+  - **Temurin:** the JDK source is too large to attach to every release, so THIRD-PARTY-NOTICES gives a written offer (GPLv2 section 3(b)), valid three years, asked for through a GitHub issue.
+  - **signal-mcp stays MIT:** it talks to signal-cli as a separate process over JSON-RPC, which is mere aggregation in the FSF's reading. AGPL's network clause applies only to a modified version offered as a service; nothing is modified.

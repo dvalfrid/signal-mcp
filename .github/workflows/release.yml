@@ -289,9 +289,34 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # The pins the installer was built from, at the tag.
+      - name: Checkout tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          path: src
+          persist-credentials: false
+
+      # The installer distributes signal-cli (GPL-3.0) and libsignal
+      # (AGPL-3.0), so their corresponding source goes in the same release,
+      # the same place as the installer (GPLv3 section 6(d)), rather than only
+      # a link upstream. THIRD-PARTY-NOTICES names these files. Not attested:
+      # this workflow did not build them.
+      - name: Download corresponding source
+        run: |
+          mkdir sources
+          cli=$(jq -r .signal_cli.version src/tools/installer-inputs.json)
+          lib=$(jq -r .signal_cli.libsignal_version src/tools/installer-inputs.json)
+          curl -fsSL --retry 3 -o "sources/signal-cli-${cli}-source.tar.gz" "https://github.com/AsamK/signal-cli/archive/refs/tags/v${cli}.tar.gz"
+          curl -fsSL --retry 3 -o "sources/libsignal-${lib}-source.tar.gz" "https://github.com/signalapp/libsignal/archive/refs/tags/v${lib}.tar.gz"
+          for f in sources/*.tar.gz; do tar -tzf "$f" > /dev/null; done
+          ls -l sources
+
       - name: Checksums
-        working-directory: dist
-        run: sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: |
+          (cd dist && sha256sum *) > SHA256SUMS.txt
+          (cd sources && sha256sum *) >> SHA256SUMS.txt
+          mv SHA256SUMS.txt dist/ && cat dist/SHA256SUMS.txt
 
       # Build provenance (who built what, from which commit). GitHub supports
       # attestations on public repositories, or private ones on Enterprise Cloud.
@@ -306,4 +331,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
-        run: gh release upload "$TAG" dist/* --clobber
+        run: gh release upload "$TAG" dist/* sources/* --clobber
