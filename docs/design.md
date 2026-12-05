@@ -100,7 +100,7 @@ The daemon's `--receive-mode` decides when messages are fetched from Signal (ver
 |---|---|---|
 | `about` | Read: version, send switch, daemon version and reachability | 0.1 (exists, daemon part pending) |
 | `list_contacts`, `list_groups` | Read: names and IDs only | 0.1 |
-| (`signal-mcp collect`) | Not a tool: the always-on receiver | 0.2 |
+| (`signal-mcp collect`, `signal-mcp doctor`) | Not tools: the always-on receiver, and a setup check | 0.2 (built) |
 | `list_conversations` | Read: from the archive, newest first, unread counts | 0.2 |
 | `read_conversation` | Read: messages in one conversation, untrusted-content block, capped | 0.2 |
 | `search_messages` | Read: text search in the archive | 0.2 |
@@ -134,7 +134,20 @@ These steps are done by the owner, by hand. Claude must not run `link` or anythi
 
    Later, run it from Task Scheduler at log-on (hidden, restart on failure).
 5. **Configure signal-mcp.** Copy `.env.example` to `.env` next to the binary, set `SIGNAL_ACCOUNT`, and leave `SIGNAL_ALLOW_SEND=0`.
-6. **Start the collector** (0.2). In Task Scheduler: at log-on, after the daemon, run `signal-mcp.exe collect`, hidden, restarting on failure.
+6. **Start the collector** (0.2). `signal-mcp.exe collect` is the only connection that receives. It stores each message in `%LOCALAPPDATA%\signal-mcp\archive` (or `SIGNAL_ARCHIVE_DIR`) before it reads the next one. If the daemon goes away it retries every minute at most, forever. If it cannot store a message it stops, so that the message waits on Signal's server instead of being lost. Run it from Task Scheduler at log-on, after the daemon:
+
+   ```powershell
+   $dir = "$env:LOCALAPPDATA\Programs\signal-mcp"
+   $action = New-ScheduledTaskAction -Execute "$dir\signal-mcp.exe" -Argument collect -WorkingDirectory $dir
+   $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
+   $trigger.Delay = 'PT1M'
+   $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1)
+   Register-ScheduledTask -TaskName 'signal-mcp collector' -Action $action -Trigger $trigger -Settings $settings
+   ```
+
+   - It runs in a console window of its own. Starting it hidden comes with the installer's autostart ([10](#10-packaging-one-signed-installer)).
+   - Whether Task Scheduler restarts it after an exit with an error is a hypotes. Check it with `doctor`.
+   - `signal-mcp.exe doctor` checks the settings, the daemon and its version, when a message was last stored, and whether the collector is receiving. The collector writes its state to `collector.json` in the archive folder every five minutes. Neither prints a message or the account number.
 7. **Register the server in Claude Code / Claude Desktop** (see README). For `send_message`, set the client to ask every time.
 
 **The kill switch:** on the phone, *Settings → Linked devices*, remove "signal-mcp". That stops everything at once, without affecting the phone.

@@ -37,6 +37,11 @@ linters:
         # Guardrail: only the signalcli package sends.
         - pattern: ^.+\.(SendMessage|SendReaction|SendTyping|SendReceipt)$
           msg: "sending goes through the gated send_message tool only (STANDARDS.md#sending)"
+        # Guardrail: only the collector receives. A tool's connection that
+        # subscribed would make signal-cli fetch messages and lose them when it
+        # closes (docs/design.md, receive mode).
+        - pattern: ^.+\.Subscribe$
+          msg: "only the collector subscribes to receiving (internal/collector)"
     depguard:
       rules:
         main:
@@ -70,6 +75,10 @@ linters:
       - path: internal/signalcli/
         linters: [forbidigo]
         text: "send_message tool only"
+      # The collector is the one receiver; signalcli defines and tests it.
+      - path: internal/(collector|signalcli)/
+        linters: [forbidigo]
+        text: "only the collector subscribes"
       # Tests drive in-memory servers with throwaway data.
       - path: _test\.go
         linters: [gosec]

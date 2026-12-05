@@ -39,6 +39,8 @@ An MCP server that gives Claude controlled access to your Signal messages, to re
    - Without the installer, `./tools/install-signal-cli.ps1` installs signal-cli and Java into the same folder (it needs Git for Windows for `gpgv`), and you put `signal-mcp.exe` there yourself.
 2. **Link signal-cli** as a secondary device, by hand, and start its daemon on loopback, as described in [docs/design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner). The installer never touches your Signal account.
 3. **Configure:** copy `.env.example` to `.env` in the install folder and set `SIGNAL_ACCOUNT` to your number in international format. Uninstalling leaves `.env` in place.
+4. **Start the collector:** `signal-mcp.exe collect` stays connected to the daemon and stores every message that arrives in a local archive, `%LOCALAPPDATA%\signal-mcp\archive` (set `SIGNAL_ARCHIVE_DIR` for another folder). signal-cli keeps no message history of its own, so the read tools can only show what the collector stored. Run it from Task Scheduler at log-on: see [docs/design.md — Setup](docs/design.md#4-setup-done-once-by-the-owner), step 6. Uninstalling leaves the archive in place.
+5. **Check:** `signal-mcp.exe doctor` shows whether the settings are valid, the daemon answers, and the collector is receiving.
 
 ## Connecting to Claude
 

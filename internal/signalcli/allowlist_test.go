@@ -18,7 +18,9 @@ func TestAccountMethodsRefused(t *testing.T) {
 		"register", "verify", "link", "finishLink", "addDevice", "removeDevice", "unregister",
 		"deleteLocalAccountData", "trust", "block", "unblock", "updateProfile", "setPin", "removePin",
 		"updateAccount", "updateGroup", "quitGroup", "joinGroup", "remoteDelete",
-		"send", "sendReaction", "sendReceipt", "sendTyping", "subscribeReceive", "receive",
+		"send", "sendReaction", "sendReceipt", "sendTyping", "receive",
+		// Only Subscribe may send these, on its own connection: never call.
+		"subscribeReceive", "unsubscribeReceive",
 	} {
 		if err := c.call(context.Background(), m, nil); !errors.Is(err, ErrMethodNotAllowed) {
 			t.Errorf("%s: err = %v, want ErrMethodNotAllowed", m, err)
@@ -39,6 +41,15 @@ func TestAllowListIsExactly(t *testing.T) {
 	for m := range want {
 		if !allowedMethods[m] {
 			t.Errorf("%s missing from allowedMethods", m)
+		}
+	}
+	wantStream := map[string]bool{"subscribeReceive": true, "unsubscribeReceive": true}
+	if len(streamMethods) != len(wantStream) {
+		t.Fatalf("streamMethods = %v", streamMethods)
+	}
+	for m := range wantStream {
+		if !streamMethods[m] {
+			t.Errorf("%s missing from streamMethods", m)
 		}
 	}
 }

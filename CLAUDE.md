@@ -103,6 +103,9 @@ Claude (MCP client) ──stdio──► cmd/signal-mcp ──► internal/serve
 | `internal/config/` | `.env` + environment → validated `Config`. The account number is never logged |
 | `internal/server/` | MCP server and tools. `testdata/tools.golden.json` is the tool snapshot |
 | `internal/signalcli/` | (0.1) JSON-RPC client. The only package that may call send methods |
-| `internal/testutil/` | (0.1) fake signal-cli daemon |
+| `internal/testutil/` | (0.1) fake signal-cli daemon; `Push` sends messages to subscribed connections |
+| `internal/archive/` | (0.2) the local message archive: raw JSON Lines, synced per line; the collector's status file |
+| `internal/collector/` | (0.2) `signal-mcp collect`: the only code that subscribes to receiving (lint-enforced) |
+| `internal/doctor/` | (0.2) `signal-mcp doctor`: read-only setup check |
 | `installer/` | NSIS installer (signal-mcp + signal-cli + JRE, x64, per user). Never links or touches the account. Inputs pinned in `tools/installer-inputs.json` |
 | `docs/` | `design.md` (options, risks, setup, open questions), `testing.md` |

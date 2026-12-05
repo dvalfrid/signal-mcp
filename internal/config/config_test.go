@@ -47,6 +47,7 @@ func TestLoadRejects(t *testing.T) {
 		{"bad allow send", map[string]string{EnvAccount: testAccount, EnvAllowSend: "yes"}, "use 1 or 0"},
 		{"max sends too high", map[string]string{EnvAccount: testAccount, EnvMaxSends: "1000"}, EnvMaxSends},
 		{"max sends zero", map[string]string{EnvAccount: testAccount, EnvMaxSends: "0"}, EnvMaxSends},
+		{"relative archive dir", map[string]string{EnvAccount: testAccount, EnvArchiveDir: "archive"}, EnvArchiveDir},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -73,6 +74,26 @@ func TestAccountNeverEchoed(t *testing.T) {
 	}
 	if strings.Contains(cfg.LogValue().String(), testAccount) {
 		t.Fatal("LogValue contains the account number")
+	}
+}
+
+func TestArchiveDir(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir() // absolute on every system
+	cfg, err := Load(lookupMap(map[string]string{EnvAccount: testAccount, "LOCALAPPDATA": base, "XDG_DATA_HOME": base}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(base, "signal-mcp", "archive"); cfg.ArchiveDir != want {
+		t.Errorf("default ArchiveDir = %q, want %q", cfg.ArchiveDir, want)
+	}
+	own := filepath.Join(base, "own")
+	cfg, err = Load(lookupMap(map[string]string{EnvAccount: testAccount, EnvArchiveDir: own}))
+	if err != nil || cfg.ArchiveDir != own {
+		t.Fatalf("ArchiveDir = %q, %v; want %q", cfg.ArchiveDir, err, own)
+	}
+	if strings.Contains(cfg.LogValue().String(), own) {
+		t.Error("LogValue contains the archive path (it holds the user name)")
 	}
 }
 

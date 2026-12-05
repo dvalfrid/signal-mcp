@@ -153,7 +153,8 @@ Anyone who knows the owner's number can send them a message, so message text can
 
 - **signal-cli's data folder holds the account's keys.** Whoever has it can read and send as the owner. It stays in its default per-user location. It is never copied, committed, backed up to a shared place, or read by this program.
 - **The owner's number lives only in `.env`** (git-ignored) or the environment. It is never logged and never returned by a tool.
-- **The local message archive (0.2)** lives in the user's own app data folder, not in the repo. It holds only messages the owner's devices already have.
+- **The local message archive (0.2)** lives in the user's own app data folder (`%LOCALAPPDATA%\signal-mcp\archive`), not in the repo and not in the install folder. It holds only messages the owner's devices already have. Its files are created for the owner only. Nothing from it is logged, and its path is not logged either, because the path holds the user name.
+- **Only the collector receives.** `signalcli.Client.Subscribe` is the one way to call `subscribeReceive`, on a connection of its own. Its methods are on a separate allow-list that one-shot calls refuse. `forbidigo` keeps `Subscribe` inside `internal/collector`, and `TestToolsNeverSubscribe` checks that no MCP tool reaches it.
 - **Claude Code in this repo may not read `.env`** (denied in `.claude/settings.json`).
 
 ### Public repository
