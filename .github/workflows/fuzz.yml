@@ -27,6 +27,7 @@ jobs:
         include:
           - { package: ./internal/server, target: FuzzClean }
           - { package: ./internal/signalcli, target: FuzzReadResponse }
+          - { package: ./internal/archive, target: FuzzParseLine }
 
     steps:
       - name: Checkout

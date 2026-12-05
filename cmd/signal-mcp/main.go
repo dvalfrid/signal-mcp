@@ -101,7 +101,7 @@ func run(logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	st := server.Status{Version: version, AllowSend: cfg.AllowSend, MaxSends: cfg.MaxSends}
+	st := server.Status{Version: version, AllowSend: cfg.AllowSend, MaxSends: cfg.MaxSends, ArchiveDir: cfg.ArchiveDir}
 	err = server.New(st, signalcli.New(cfg.Addr())).Run(ctx, &mcp.StdioTransport{})
 	if errors.Is(err, context.Canceled) {
 		return nil

@@ -101,9 +101,9 @@ The daemon's `--receive-mode` decides when messages are fetched from Signal (ver
 | `about` | Read: version, send switch, daemon version and reachability | 0.1 (exists, daemon part pending) |
 | `list_contacts`, `list_groups` | Read: names and IDs only | 0.1 |
 | (`signal-mcp collect`, `signal-mcp doctor`) | Not tools: the always-on receiver, and a setup check | 0.2 (built) |
-| `list_conversations` | Read: from the archive, newest first, unread counts | 0.2 |
-| `read_conversation` | Read: messages in one conversation, untrusted-content block, capped | 0.2 |
-| `search_messages` | Read: text search in the archive | 0.2 |
+| `list_conversations` | Read: from the archive, newest first, unread counts | 0.2 (built) |
+| `read_conversation` | Read: messages in one conversation, untrusted-content block, capped | 0.2 (built) |
+| `search_messages` | Read: text search in the archive | 0.2 (built) |
 | `send_message` | Send: one existing contact or group, text only, gated | 0.3 |
 
 Attachments, reactions and read receipts come later. The owner wants them, so they are planned in [ROADMAP.md](../ROADMAP.md) 0.4–0.5: reading first, then sending behind the same gate as messages. Group management (0.6) is gated separately: the owner said yes in November 2026, but bans, admin rights and invite links stay forbidden. No tools for typing, stories, calls or the account.
@@ -180,6 +180,7 @@ These steps are done by the owner, by hand. Claude must not run `link` or anythi
 | 6 | Do Signal's limits (5 linked devices, 30/45-day inactivity) match what the support pages say today? | The support pages could not be fetched (403). Check by hand on signal.org |
 | 7 | Run signal-cli on this machine or on an always-on home server? | This laptop first: the keys stay on one personal machine. While the laptop is off, messages wait on Signal's server. A server only if those gaps become a problem |
 | 8 | Build signal-mcp, or use an existing server? | Settled for now: build it. See [8](#8-lessons-from-other-signal-mcp-servers) |
+| 9 | Does the phone send a read sync for every message read, or only the newest per conversation? `unread` counts messages after the newest one read on another device or answered (hypotes) | Read a few messages on the phone while the collector runs, then compare `list_conversations` |
 
 ## 8. Lessons from other Signal MCP servers
 

@@ -21,7 +21,7 @@ An MCP server that gives Claude controlled access to your Signal messages, to re
 |---|---|---|
 | `about` | Version, and whether sending is on | ✅ |
 | `list_contacts`, `list_groups` | Names and IDs | ✅ (0.1) |
-| `list_conversations`, `read_conversation`, `search_messages` | Read received messages | 0.2 |
+| `list_conversations`, `read_conversation`, `search_messages` | Read the messages the collector stored | ✅ (0.2) |
 | `send_message` | Send text to one existing contact or group, gated | 0.3 |
 
 ## Requirements

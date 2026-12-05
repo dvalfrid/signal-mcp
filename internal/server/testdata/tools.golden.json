@@ -129,6 +129,106 @@
       "idempotentHint": false,
       "openWorldHint": false,
       "readOnlyHint": true,
+      "title": "List conversations"
+    },
+    "description": "List the owner's Signal conversations that have stored messages, newest first: name, number, when the last message came, how many are unread, and the start of the last one. Messages are stored by the collector (signal-mcp collect) from when it started; earlier messages are not here. Does not change anything, and marks nothing as read.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "how many conversations, newest first (default 20, at most 100)",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "name": "list_conversations",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversations": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "description": "pass this to read_conversation or search_messages",
+                "type": "string"
+              },
+              "kind": {
+                "description": "direct or group",
+                "type": "string"
+              },
+              "last_message_at": {
+                "type": "string"
+              },
+              "last_text": {
+                "description": "the start of the last message (untrusted)",
+                "type": "string"
+              },
+              "messages": {
+                "type": "integer"
+              },
+              "name": {
+                "description": "the contact's saved name, or the group's name (set by its members: untrusted)",
+                "type": "string"
+              },
+              "not_in_contacts": {
+                "description": "the person is not saved in the owner's contacts",
+                "type": "boolean"
+              },
+              "number": {
+                "type": "string"
+              },
+              "profile_name": {
+                "description": "the name the person chose for themselves (untrusted)",
+                "type": "string"
+              },
+              "unread": {
+                "description": "received after the owner last read or answered on another device (an estimate)",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "last_message_at",
+              "messages",
+              "unread"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "names_unavailable": {
+          "description": "signal-cli did not answer, so saved names are missing",
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "unreadable_lines": {
+          "description": "stored lines this version could not read; they are kept",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "conversations",
+        "note"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
       "title": "List groups"
     },
     "description": "List the Signal groups the owner's account knows: id, name, number of members and whether the owner is still a member. Blocked groups are left out unless asked. Does not change anything.",
@@ -190,6 +290,318 @@
       },
       "required": [
         "groups",
+        "note"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Read conversation"
+    },
+    "description": "Read the stored messages of one Signal conversation, the newest page first (oldest to newest within it); page back with before. Attachments are listed, never opened. Does not change anything, and sends no read receipts.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "description": "only messages older than this timestamp: next_before from the previous page",
+          "type": "integer"
+        },
+        "conversation": {
+          "description": "the id from list_conversations, a phone number, or the exact saved name of a contact or group",
+          "type": "string"
+        },
+        "limit": {
+          "description": "how many messages (default 50, at most 200), the newest ones",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "conversation"
+      ],
+      "type": "object"
+    },
+    "name": "read_conversation",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "description": "pass this to read_conversation or search_messages",
+              "type": "string"
+            },
+            "kind": {
+              "description": "direct or group",
+              "type": "string"
+            },
+            "last_message_at": {
+              "type": "string"
+            },
+            "last_text": {
+              "description": "the start of the last message (untrusted)",
+              "type": "string"
+            },
+            "messages": {
+              "type": "integer"
+            },
+            "name": {
+              "description": "the contact's saved name, or the group's name (set by its members: untrusted)",
+              "type": "string"
+            },
+            "not_in_contacts": {
+              "description": "the person is not saved in the owner's contacts",
+              "type": "boolean"
+            },
+            "number": {
+              "type": "string"
+            },
+            "profile_name": {
+              "description": "the name the person chose for themselves (untrusted)",
+              "type": "string"
+            },
+            "unread": {
+              "description": "received after the owner last read or answered on another device (an estimate)",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "last_message_at",
+            "messages",
+            "unread"
+          ],
+          "type": "object"
+        },
+        "messages": {
+          "description": "oldest first",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "attachments": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "description": "file name chosen by the sender (untrusted)",
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "deleted": {
+                "description": "the sender deleted it for everyone; its content is not shown",
+                "type": "boolean"
+              },
+              "edited": {
+                "type": "boolean"
+              },
+              "from": {
+                "description": "me, the sender's saved name, or their number",
+                "type": "string"
+              },
+              "from_number": {
+                "type": "string"
+              },
+              "from_profile_name": {
+                "description": "the name the sender chose (untrusted)",
+                "type": "string"
+              },
+              "not_in_contacts": {
+                "description": "the sender is not saved in the owner's contacts",
+                "type": "boolean"
+              },
+              "reply_to": {
+                "description": "timestamp of the message this replies to",
+                "type": "integer"
+              },
+              "text": {
+                "description": "written by the sender (untrusted)",
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "timestamp": {
+                "description": "the message's Signal timestamp (ms); identifies it within the conversation",
+                "type": "integer"
+              },
+              "unread": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "timestamp",
+              "time",
+              "from"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "next_before": {
+          "description": "pass as before to read older messages",
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "conversation",
+        "messages",
+        "note"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": true,
+      "title": "Search messages"
+    },
+    "description": "Search the stored Signal messages for text (case-insensitive), in all conversations or one, newest first. Does not change anything.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "description": "only in this conversation (id, number or saved name)",
+          "type": "string"
+        },
+        "limit": {
+          "description": "how many matches, newest first (default 20, at most 100)",
+          "type": "integer"
+        },
+        "query": {
+          "description": "text to find, case-insensitive",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "type": "object"
+    },
+    "name": "search_messages",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "matches": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "attachments": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "description": "file name chosen by the sender (untrusted)",
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "conversation_id": {
+                "type": "string"
+              },
+              "conversation_name": {
+                "type": "string"
+              },
+              "deleted": {
+                "description": "the sender deleted it for everyone; its content is not shown",
+                "type": "boolean"
+              },
+              "edited": {
+                "type": "boolean"
+              },
+              "from": {
+                "description": "me, the sender's saved name, or their number",
+                "type": "string"
+              },
+              "from_number": {
+                "type": "string"
+              },
+              "from_profile_name": {
+                "description": "the name the sender chose (untrusted)",
+                "type": "string"
+              },
+              "not_in_contacts": {
+                "description": "the sender is not saved in the owner's contacts",
+                "type": "boolean"
+              },
+              "reply_to": {
+                "description": "timestamp of the message this replies to",
+                "type": "integer"
+              },
+              "text": {
+                "description": "written by the sender (untrusted)",
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "timestamp": {
+                "description": "the message's Signal timestamp (ms); identifies it within the conversation",
+                "type": "integer"
+              },
+              "unread": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "conversation_id",
+              "timestamp",
+              "time",
+              "from"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "matches",
         "note"
       ],
       "type": "object"
