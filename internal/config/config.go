@@ -14,7 +14,9 @@ import (
 	"log/slog"
 	"net"
 	"os"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -26,6 +28,8 @@ const (
 	EnvPort      = "SIGNAL_CLI_PORT"
 	EnvAllowSend = "SIGNAL_ALLOW_SEND"
 	EnvMaxSends  = "SIGNAL_MAX_SENDS"
+	// EnvArchiveDir overrides where the collector stores received messages.
+	EnvArchiveDir = "SIGNAL_ARCHIVE_DIR"
 )
 
 // Defaults.
@@ -53,6 +57,9 @@ type Config struct {
 	Port      int
 	AllowSend bool
 	MaxSends  int
+	// ArchiveDir is the folder of the local message archive: the owner's
+	// messages, so it is not logged either (the path holds the user name).
+	ArchiveDir string
 }
 
 // Addr returns host:port of the signal-cli JSON-RPC daemon.
@@ -120,10 +127,44 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 		}
 	}
 
+	cfg.ArchiveDir = get(EnvArchiveDir)
+	if cfg.ArchiveDir == "" {
+		cfg.ArchiveDir = defaultArchiveDir(lookup)
+	}
+	// Empty (no default on this system) is reported by whatever needs the
+	// archive, so the server still starts for the lookup tools.
+	if cfg.ArchiveDir != "" && !filepath.IsAbs(cfg.ArchiveDir) {
+		errs = append(errs, fmt.Errorf("%s must be an absolute path", EnvArchiveDir))
+	}
+
 	if err := errors.Join(errs...); err != nil {
 		return Config{}, fmt.Errorf("invalid configuration: %w", err)
 	}
 	return cfg, nil
+}
+
+// defaultArchiveDir is %LOCALAPPDATA%\signal-mcp\archive on Windows: the
+// owner's own app data, apart from the install folder
+// (%LOCALAPPDATA%\Programs\signal-mcp), so uninstalling never touches it.
+// Elsewhere it follows the XDG base directories. Empty if there is none.
+func defaultArchiveDir(lookup func(string) (string, bool)) string {
+	get := func(key string) string {
+		v, _ := lookup(key)
+		return strings.TrimSpace(v)
+	}
+	if runtime.GOOS == "windows" {
+		if base := get("LOCALAPPDATA"); base != "" {
+			return filepath.Join(base, "signal-mcp", "archive")
+		}
+		return ""
+	}
+	if base := get("XDG_DATA_HOME"); base != "" {
+		return filepath.Join(base, "signal-mcp", "archive")
+	}
+	if home := get("HOME"); home != "" {
+		return filepath.Join(home, ".local", "share", "signal-mcp", "archive")
+	}
+	return ""
 }
 
 // IsLocalHost reports whether host is the loopback address or "localhost".

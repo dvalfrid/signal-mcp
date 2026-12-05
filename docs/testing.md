@@ -24,6 +24,8 @@ Each hard rule has a test that fails if the rule breaks. They live in `internal/
 - **Tool list snapshot:** the exact set of tool names and their input schemas is compared with a golden file (`testdata/tools.golden.json`). Adding or changing a tool is a visible diff in review. Update with `go test ./internal/server -update`.
 - **No account tools:** no tool name contains register, link, trust, block, delete, profile, admin and similar (`TestNoAccountTools`).
 - **Method allow-list (0.1):** the fake daemon fails the test if it receives any JSON-RPC method outside the allow-list.
+- **Only the collector receives (0.2):** `subscribeReceive` and `unsubscribeReceive` are on a separate list that one-shot calls refuse (`TestAccountMethodsRefused`, `TestAllowListIsExactly`). `TestToolsNeverSubscribe` calls every tool and checks that the daemon never got them.
+- **Store before reading on (0.2):** the collector stops if a message cannot be stored (`TestCollectStopsWhenStoringFails`). A line cut off by a crash never swallows the next one (`TestAppendAfterCutLine`). `TestCollectAndDoctor` runs the built binary against the fake daemon, and checks that neither the account number nor the message reaches its output.
 - **Gated send (0.3):** `send_message` without `SIGNAL_ALLOW_SEND=1` returns an error and the fake daemon receives no `send`; unknown or multiple recipients are refused; the per-run cap holds; a 429/captcha answer stops further sends.
 - **Untrusted content is marked:** a message containing instructions ("ignore previous instructions…") comes back inside the untrusted-content block.
 - **No personal data in logs:** the account number never appears in errors or captured log output (`TestAccountNeverEchoed`, `TestBinaryOverStdio`).

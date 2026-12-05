@@ -211,3 +211,32 @@ func TestNoAccountTools(t *testing.T) {
 		}
 	}
 }
+
+// Guardrail: no tool ever subscribes to receiving. Only the collector does,
+// on its own connection; a tool's short connection that received would make
+// signal-cli fetch messages and lose them when it closes (docs/design.md,
+// receive mode). Every tool is called, and the daemon sees what was asked.
+func TestToolsNeverSubscribe(t *testing.T) {
+	t.Parallel()
+	d := testutil.NewDaemon(t)
+	cs := connectTo(t, Status{Version: "test"}, d.Addr)
+	ctx := context.Background()
+	res, err := cs.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range res.Tools {
+		// Arguments do not matter: a call that is refused must not subscribe either.
+		if _, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: tool.Name, Arguments: map[string]any{}}); err != nil {
+			t.Fatalf("%s: %v", tool.Name, err)
+		}
+	}
+	for _, m := range d.Methods() {
+		if m == "subscribeReceive" || m == "unsubscribeReceive" || m == "receive" {
+			t.Errorf("a tool sent %s to the daemon", m)
+		}
+	}
+	if len(d.Methods()) == 0 {
+		t.Fatal("no tool reached the daemon: the test checks nothing")
+	}
+}

@@ -7,6 +7,9 @@
 //   - One connection per call. The daemon pushes "receive" notifications to
 //     every connection that has subscribed; a short-lived connection that
 //     never subscribes keeps this client out of the receive path entirely.
+//     The one exception is [Client.Subscribe], used only by the collector
+//     (`signal-mcp collect`; lint keeps it there): a long-lived connection of
+//     its own, the only one that receives.
 //     That only holds when the daemon runs with --receive-mode manual: in the
 //     other modes signal-cli subscribes every new connection itself
 //     (SignalJsonRpcDispatcherHandler.handleConnection), and messages fetched
@@ -45,6 +48,15 @@ var allowedMethods = map[string]bool{
 	"version":      true,
 	"listContacts": true,
 	"listGroups":   true,
+}
+
+// streamMethods are sent only by [Client.Subscribe], on the collector's own
+// long-lived connection, never through call: the MCP tools must never
+// subscribe (docs/design.md, receive mode). Changing this list is a
+// guardrail change, like allowedMethods.
+var streamMethods = map[string]bool{
+	"subscribeReceive":   true,
+	"unsubscribeReceive": true,
 }
 
 // Errors the daemon reports with its own codes (signal-cli
@@ -127,11 +139,7 @@ func (c *Client) call(ctx context.Context, method string, out any) error {
 	}
 
 	id := c.nextID.Add(1)
-	line, err := json.Marshal(request{JSONRPC: "2.0", ID: id, Method: method})
-	if err != nil {
-		return fmt.Errorf("%s: encode request: %w", method, err)
-	}
-	if _, err := conn.Write(append(line, '\n')); err != nil {
+	if err := writeRequest(conn, id, method, nil); err != nil {
 		return fmt.Errorf("%s: send: %w", method, ctxErr(ctx, err))
 	}
 
@@ -189,6 +197,105 @@ func ctxErr(ctx context.Context, err error) error {
 	if errors.Is(err, os.ErrDeadlineExceeded) {
 		return fmt.Errorf("%w: %w", context.DeadlineExceeded, err)
 	}
+	return err
+}
+
+// ErrDaemonClosed is returned by Subscribe when the daemon closes the
+// connection, for example because it was stopped.
+var ErrDaemonClosed = errors.New("signal-cli closed the connection")
+
+// Subscribe asks the daemon (running with --receive-mode manual) to start
+// receiving, on a connection of its own, and hands every line the daemon
+// sends after that to onLine, raw and in order, before it reads the next
+// one: the caller stores it before anything parses it (docs/design.md §2).
+// onSubscribed is called once the daemon has confirmed the subscription.
+//
+// It returns when ctx is cancelled (after asking the daemon to unsubscribe),
+// when the connection fails, or with onLine's error, which stops receiving at
+// once. Lines are not parsed here beyond finding the answer to
+// subscribeReceive: anything else, even something unexpected, goes to onLine.
+// The slice is only valid during the call: onLine must write or copy it.
+func (c *Client) Subscribe(ctx context.Context, onSubscribed func(), onLine func(line []byte) error) error {
+	const method = "subscribeReceive"
+	if !streamMethods[method] {
+		return fmt.Errorf("%s: %w", method, ErrMethodNotAllowed)
+	}
+	dialCtx, cancel := context.WithTimeout(ctx, c.timeout)
+	var d net.Dialer
+	conn, err := d.DialContext(dialCtx, "tcp", c.addr)
+	cancel()
+	if err != nil {
+		return fmt.Errorf("connect to signal-cli at %s (is the daemon running?): %w", c.addr, err)
+	}
+	defer func() { _ = conn.Close() }() // closing also ends the subscription on the daemon's side
+
+	// The subscription id, once known; -1 before. Read by the cancel hook.
+	var sub atomic.Int64
+	sub.Store(-1)
+	stop := context.AfterFunc(ctx, func() {
+		if id := sub.Load(); id >= 0 {
+			// Best effort: the connection closes right after.
+			_ = conn.SetWriteDeadline(time.Now().Add(time.Second))
+			_ = writeRequest(conn, c.nextID.Add(1), "unsubscribeReceive", map[string]int64{"subscription": id})
+		}
+		_ = conn.Close()
+	})
+	defer stop()
+
+	id := c.nextID.Add(1)
+	_ = conn.SetDeadline(time.Now().Add(c.timeout)) // for the answer to subscribeReceive only
+	if err := writeRequest(conn, id, method, nil); err != nil {
+		return fmt.Errorf("%s: send: %w", method, ctxErr(ctx, err))
+	}
+
+	sc := bufio.NewScanner(conn)
+	sc.Buffer(make([]byte, 0, 64<<10), maxLine)
+	for sc.Scan() {
+		line := sc.Bytes()
+		if sub.Load() < 0 {
+			var resp response
+			if json.Unmarshal(line, &resp) == nil && resp.ID != nil && *resp.ID == id {
+				if resp.Error != nil {
+					return fmt.Errorf("%s: %w", method, resp.Error)
+				}
+				var n int64
+				if err := json.Unmarshal(resp.Result, &n); err != nil || n < 0 {
+					return fmt.Errorf("%s: unexpected subscription id (signal-cli version?)", method)
+				}
+				sub.Store(n)
+				_ = conn.SetDeadline(time.Time{}) // from now on, wait as long as it takes
+				if onSubscribed != nil {
+					onSubscribed()
+				}
+				continue
+			}
+		}
+		if err := onLine(line); err != nil {
+			return err
+		}
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err := sc.Err(); err != nil {
+		return fmt.Errorf("receive: %w", ctxErr(ctx, err))
+	}
+	return ErrDaemonClosed
+}
+
+func writeRequest(w io.Writer, id int64, method string, params any) error {
+	if !allowedMethods[method] && !streamMethods[method] {
+		return fmt.Errorf("%s: %w", method, ErrMethodNotAllowed)
+	}
+	req := struct {
+		request
+		Params any `json:"params,omitempty"`
+	}{request{JSONRPC: "2.0", ID: id, Method: method}, params}
+	line, err := json.Marshal(req)
+	if err != nil {
+		return fmt.Errorf("%s: encode request: %w", method, err)
+	}
+	_, err = w.Write(append(line, '\n'))
 	return err
 }
 

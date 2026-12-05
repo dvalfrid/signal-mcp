@@ -7,11 +7,11 @@ package testutil
 import (
 	"bufio"
 	"encoding/json"
-	"errors"
 	"net"
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 )
 
 // RPCError is an error the fake daemon answers with.
@@ -36,6 +36,26 @@ type Daemon struct {
 	notify []byte
 	// silent makes the daemon read requests but never answer.
 	silent bool
+	// subs are the connections that called subscribeReceive, with their
+	// subscription ids, as in --receive-mode manual.
+	subs    map[*conn]int64
+	nextSub int64
+	// done gets every method once the daemon has handled it (see WaitFor).
+	done chan string
+}
+
+// conn is a connection to the fake daemon. Writes are serialised: Push
+// writes from the test's goroutine while serve answers on its own.
+type conn struct {
+	net.Conn
+	mu sync.Mutex
+}
+
+func (c *conn) writeLine(line []byte) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, err := c.Write(line)
+	return err
 }
 
 // Invented fixtures. Never use real numbers, names or group IDs.
@@ -46,7 +66,8 @@ const (
 )
 
 // NewDaemon starts a fake daemon with handlers for version, listContacts and
-// listGroups, and stops it when the test ends.
+// listGroups, and stops it when the test ends. subscribeReceive and
+// unsubscribeReceive are built in: see Push.
 func NewDaemon(t *testing.T) *Daemon {
 	t.Helper()
 	var lc net.ListenConfig
@@ -54,7 +75,10 @@ func NewDaemon(t *testing.T) *Daemon {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := &Daemon{Addr: ln.Addr().String(), handlers: map[string]Handler{}}
+	d := &Daemon{
+		Addr: ln.Addr().String(), handlers: map[string]Handler{},
+		subs: map[*conn]int64{}, done: make(chan string, 256),
+	}
 	_, port, _ := net.SplitHostPort(d.Addr)
 	d.Port, _ = strconv.Atoi(port)
 	d.Handle("version", func(json.RawMessage) (any, *RPCError) {
@@ -83,15 +107,16 @@ func NewDaemon(t *testing.T) *Daemon {
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		for {
-			conn, err := ln.Accept()
+			c, err := ln.Accept()
 			if err != nil {
 				return
 			}
-			wg.Go(func() { d.serve(conn) })
+			wg.Go(func() { d.serve(&conn{Conn: c}) })
 		}
 	})
 	t.Cleanup(func() {
 		_ = ln.Close() // stops Accept
+		d.DropSubscribers()
 		wg.Wait()
 	})
 	return d
@@ -119,6 +144,63 @@ func (d *Daemon) Silent() {
 	d.silent = true
 }
 
+// Push sends a "receive" notification, shaped as signal-cli sends it in
+// manual mode (signal-cli-jsonrpc(5)), to every subscribed connection, and
+// returns how many got it. envelope is an invented envelope object (JSON).
+func (d *Daemon) Push(envelope string) int {
+	d.mu.Lock()
+	subs := make(map[*conn]int64, len(d.subs))
+	for c, id := range d.subs {
+		subs[c] = id
+	}
+	d.mu.Unlock()
+	n := 0
+	for c, id := range subs {
+		line := `{"jsonrpc":"2.0","method":"receive","params":{"subscription":` + strconv.FormatInt(id, 10) +
+			`,"result":{"envelope":` + envelope + `,"account":"+46701740605"}}}` + "\n"
+		if c.writeLine([]byte(line)) == nil {
+			n++
+		}
+	}
+	return n
+}
+
+// Subscribers returns how many connections are subscribed.
+func (d *Daemon) Subscribers() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return len(d.subs)
+}
+
+// DropSubscribers closes every subscribed connection, as if the daemon had
+// been restarted.
+func (d *Daemon) DropSubscribers() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for c := range d.subs {
+		_ = c.Close() // its serve loop notices and returns
+		delete(d.subs, c)
+	}
+}
+
+// WaitFor blocks until the daemon has handled a request for method (for
+// subscribeReceive: answered it and registered the subscription), or fails
+// the test after 10 seconds.
+func (d *Daemon) WaitFor(t *testing.T, method string) {
+	t.Helper()
+	timeout := time.After(10 * time.Second)
+	for {
+		select {
+		case m := <-d.done:
+			if m == method {
+				return
+			}
+		case <-timeout:
+			t.Fatalf("the fake daemon never got %s", method)
+		}
+	}
+}
+
 // Methods returns every method the daemon was asked for, in order.
 func (d *Daemon) Methods() []string {
 	d.mu.Lock()
@@ -126,9 +208,14 @@ func (d *Daemon) Methods() []string {
 	return append([]string(nil), d.methods...)
 }
 
-func (d *Daemon) serve(conn net.Conn) {
-	defer func() { _ = conn.Close() }() // test server
-	sc := bufio.NewScanner(conn)
+func (d *Daemon) serve(c *conn) {
+	defer func() {
+		_ = c.Close() // test server
+		d.mu.Lock()
+		delete(d.subs, c)
+		d.mu.Unlock()
+	}()
+	sc := bufio.NewScanner(c)
 	for sc.Scan() {
 		var req struct {
 			ID     json.RawMessage `json:"id"`
@@ -147,24 +234,50 @@ func (d *Daemon) serve(conn net.Conn) {
 			continue
 		}
 		if notify != nil {
-			if _, err := conn.Write(notify); err != nil {
+			if err := c.writeLine(notify); err != nil {
 				return
 			}
 		}
 		resp := map[string]any{"jsonrpc": "2.0", "id": req.ID}
-		if !ok {
+		subscribe, subID := false, int64(0)
+		switch {
+		case req.Method == "subscribeReceive":
+			d.mu.Lock()
+			subID = d.nextSub
+			d.nextSub++
+			d.mu.Unlock()
+			resp["result"], subscribe = subID, true
+		case req.Method == "unsubscribeReceive":
+			d.mu.Lock()
+			delete(d.subs, c)
+			d.mu.Unlock()
+			resp["result"] = nil
+		case !ok:
 			resp["error"] = RPCError{Code: -32601, Message: "Method not implemented"}
-		} else if result, rpcErr := h(req.Params); rpcErr != nil {
-			resp["error"] = rpcErr
-		} else {
-			resp["result"] = result
+		default:
+			if result, rpcErr := h(req.Params); rpcErr != nil {
+				resp["error"] = rpcErr
+			} else {
+				resp["result"] = result
+			}
 		}
 		line, err := json.Marshal(resp)
 		if err != nil {
 			panic(err) // fixtures are always encodable
 		}
-		if _, err := conn.Write(append(line, '\n')); err != nil && !errors.Is(err, net.ErrClosed) {
+		if err := c.writeLine(append(line, '\n')); err != nil {
 			return
+		}
+		if subscribe {
+			// Registered only after the answer, as the real daemon pushes
+			// messages only once the subscription exists.
+			d.mu.Lock()
+			d.subs[c] = subID
+			d.mu.Unlock()
+		}
+		select {
+		case d.done <- req.Method:
+		default: // nobody is waiting; never block the daemon
 		}
 	}
 }

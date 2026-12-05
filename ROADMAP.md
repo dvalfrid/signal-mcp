@@ -1,6 +1,6 @@
 # Roadmap
 
-Each milestone is one release. Later milestones widen what Claude may do, so each one starts only when the previous one is in daily use and trusted. Reasoning and open questions: [docs/design.md](docs/design.md).
+Each milestone is one release. The installer was released as 0.2.0, so since then a milestone's release version is one minor ahead of its name: "0.2 — Read messages" ships as 0.3.0. The names stay, because the guardrails refer to them. Later milestones widen what Claude may do, so each one starts only when the previous one is in daily use and trusted. Reasoning and open questions: [docs/design.md](docs/design.md).
 
 ## 0.0 — Foundation (this commit)
 
@@ -21,21 +21,23 @@ Released as 0.1.0 (2026-12-02), the first signed release.
 - ✅ Tools: `list_contacts`, `list_groups`.
 - ✅ Guardrail tests: the fake daemon never receives a method outside an allow-list (`version`, `listContacts`, `listGroups`; `subscribeReceive` and `unsubscribeReceive` join it in 0.2, `send` in 0.3).
 
-## Installer (next release)
+## Installer ✅
+
+Released as 0.2.0 (2026-12-05).
 
 One signed file that installs everything, so nothing has to be installed by hand first ([design.md §10](docs/design.md#10-packaging-one-signed-installer)).
 
-- An NSIS installer for Windows x64, as in proton-mail-mcp. It installs per user, without admin rights, into `%LOCALAPPDATA%\Programs\signal-mcp`, and contains signal-mcp, signal-cli and a private Temurin JRE.
-- Its inputs are pinned in `tools/installer-inputs.json` and verified when it is built: signal-cli against AsamK's GPG key, Java against its SHA-256. It is built, signed and smoke-tested in the release workflow, under the same approval.
-- It never links or touches the account. Uninstalling removes the program only.
-- THIRD-PARTY-NOTICES and the GPL-3.0 and AGPL-3.0 texts are shipped with it.
+- ✅ An NSIS installer for Windows x64, as in proton-mail-mcp. It installs per user, without admin rights, into `%LOCALAPPDATA%\Programs\signal-mcp`, and contains signal-mcp, signal-cli and a private Temurin JRE.
+- ✅ Its inputs are pinned in `tools/installer-inputs.json` and verified when it is built: signal-cli against AsamK's GPG key, Java against its SHA-256. It is built, signed and smoke-tested in the release workflow, under the same approval.
+- ✅ It never links or touches the account. Uninstalling removes the program only.
+- ✅ THIRD-PARTY-NOTICES and the GPL-3.0 and AGPL-3.0 texts are shipped with it.
 - **Later:** a weekly workflow that bumps the pinned signal-cli; Java trimmed with `jlink`; daemon autostart and Claude registration after the owner has linked.
 
 ## 0.2 — Read messages
 
-- `signal-mcp collect`: an always-on receiver, run by Task Scheduler, against a daemon in `--receive-mode manual`; it is the only connection that calls `subscribeReceive`. It appends each raw notification to the archive and flushes it to disk **before** parsing.
-- Local archive: JSON Lines in the user's app data folder, deduplicated on (sender, timestamp). See open question 2 in the design doc.
-- `signal-mcp doctor`: checks that the daemon is reachable, reports its version and age, and shows when the collector last wrote.
+- ✅ `signal-mcp collect`: an always-on receiver, run by Task Scheduler, against a daemon in `--receive-mode manual`; it is the only connection that calls `subscribeReceive`. It appends each raw notification to the archive and flushes it to disk **before** parsing.
+- ✅ Local archive: JSON Lines in the user's app data folder (%LOCALAPPDATA%\signal-mcp\archive, one file per month). Deduplicated on (sender, timestamp) when it is read. See open question 2 in the design doc.
+- ✅ `signal-mcp doctor`: checks that the daemon is reachable, reports its version and age, and shows when the collector last wrote.
 - Tools: `list_conversations`, `read_conversation`, `search_messages`.
   - Output marks content as untrusted and is capped.
   - Senders who are not in the owner's contacts are flagged.
