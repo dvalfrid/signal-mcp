@@ -119,7 +119,7 @@ Closes #N
 | `fuzz.yml` | Weekly, by hand | `go test -fuzz` on the code that reads untrusted input, 10 minutes per target; a crasher is kept as an artifact |
 | `pages.yml` | Push to `main` that changes `site/` or `assets/` | Publishes the website to GitHub Pages (signal-mcp.codeby.se) |
 | `release-please.yml` | Push to `main` | Release PR, tag, then dispatches `release.yml` |
-| `release.yml` | Dispatched per tag (release or RC) | Cross-platform build. Windows exes are signed with Azure Artifact Signing in the `release-signing` environment, which waits for the owner's approval and logs in by OIDC with no client secret. The same job builds the x64 installer from the pinned inputs in `tools/installer-inputs.json`, signs it and smoke-tests it (silent install, `--version`, uninstall). Then checksums, attestation and upload to the release |
+| `release.yml` | Dispatched per tag (release or RC) | Cross-platform build. Windows exes are signed with Azure Artifact Signing in the `release-signing` environment, which waits for the owner's approval and logs in by OIDC with no client secret. The same job builds the x64 installer from the pinned inputs in `tools/installer-inputs.json`, signs it and smoke-tests it (silent install, `--version`, uninstall). Then the corresponding source of signal-cli and libsignal at the pinned tags, checksums, attestation (of our own builds only) and upload to the release |
 | Dependabot | Weekly | Grouped updates for actions, Go modules and pinned tools; no majors |
 
 All actions are pinned to a commit SHA, with the version in a comment.

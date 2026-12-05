@@ -65,4 +65,6 @@ No test needs Signal, signal-cli or Java. Rules: [STANDARDS.md](STANDARDS.md). C
 
 ## License
 
-[MIT](LICENSE)
+signal-mcp is [MIT](LICENSE). The Windows installer also contains signal-cli (GPL-3.0), libsignal (AGPL-3.0) and Eclipse Temurin (GPL-2.0 with the Classpath Exception), unchanged. Each release carries the corresponding source of signal-cli and libsignal next to the installer, and `THIRD-PARTY-NOTICES.txt` in the install folder lists them all.
+
+signal-mcp is an independent project by Code By AB. It is not affiliated with, endorsed by or supported by Signal, the Signal Technology Foundation or Signal Messenger, LLC. "Signal" is their trademark, used here only to say what the software works with.
