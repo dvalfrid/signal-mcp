@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/dvalfrid/signal-mcp/compare/v0.1.0...v0.2.0) (2026-12-05)
+
+
+### Features
+
+* **installer:** add a signed windows installer with signal-cli and java ([#18](https://github.com/dvalfrid/signal-mcp/issues/18)) ([4a4f98e](https://github.com/dvalfrid/signal-mcp/commit/4a4f98ebcd3a58f2ec925ae49cba29b8d4d51bdf)), closes [#17](https://github.com/dvalfrid/signal-mcp/issues/17)
+
 ## 0.1.0 (2026-12-02)
 
 
