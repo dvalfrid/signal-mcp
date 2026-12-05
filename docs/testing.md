@@ -14,7 +14,7 @@ Every change can be verified on any machine, and in CI, **without Signal, withou
 | Protocol | The JSON-RPC client against a daemon that speaks signal-cli's protocol | Fake daemon in `internal/testutil` on a loopback port, answering from invented fixtures shaped by signal-cli's published JSON schemas, recording every call | CI, every push |
 | Tool (end to end) | A tool as Claude sees it: arguments in, result out | In-memory MCP client ↔ server (`mcp.NewInMemoryTransports`) wired to the fake daemon | CI, every push |
 | Guardrails | The [security guardrails](../STANDARDS.md#security-guardrails) hold | Dedicated tests, see below | CI, every push |
-| Fuzz | Input from the daemon and from other people never panics or hangs, and cleaned text stays clean and capped | `go test -fuzz` targets: `FuzzClean` (names), `FuzzReadResponse` (JSON-RPC answers); `FuzzParseEnvelope` from 0.2. Crashers are kept in `testdata/fuzz/` as regression tests | Seeds on every push; 10 minutes per target weekly ([fuzz.yml](../.github/workflows/fuzz.yml)) |
+| Fuzz | Input from the daemon and from other people never panics or hangs, and cleaned text stays clean and capped | `go test -fuzz` targets: `FuzzClean` (names), `FuzzReadResponse` (JSON-RPC answers), `FuzzParseLine` (archived envelopes). Crashers are kept in `testdata/fuzz/` as regression tests | Seeds on every push; 10 minutes per target weekly ([fuzz.yml](../.github/workflows/fuzz.yml)) |
 | Live | The real thing: signal-cli + Signal | `go test -tags live ./...` with `.env`, on the owner's linked device; sends go to Note to Self only | By hand only |
 
 ## Guardrail tests
@@ -48,6 +48,7 @@ Each hard rule has a test that fails if the rule breaks. They live in `internal/
 go test ./internal/config -run TestLoadRejects -v
 go test ./internal/server -run '^$' -fuzz '^FuzzClean$' -fuzztime 60s
 go test ./internal/signalcli -run '^$' -fuzz '^FuzzReadResponse$' -fuzztime 60s
+go test ./internal/archive -run '^$' -fuzz '^FuzzParseLine$' -fuzztime 60s
 go test -tags live ./...         # against the real linked daemon, needs .env
 ```
 

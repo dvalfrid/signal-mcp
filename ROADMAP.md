@@ -37,12 +37,12 @@ One signed file that installs everything, so nothing has to be installed by hand
 
 - ✅ `signal-mcp collect`: an always-on receiver, run by Task Scheduler, against a daemon in `--receive-mode manual`; it is the only connection that calls `subscribeReceive`. It appends each raw notification to the archive and flushes it to disk **before** parsing.
 - ✅ Local archive: JSON Lines in the user's app data folder (%LOCALAPPDATA%\signal-mcp\archive, one file per month). Deduplicated on (sender, timestamp) when it is read. See open question 2 in the design doc.
-- ✅ `signal-mcp doctor`: checks that the daemon is reachable, reports its version and age, and shows when the collector last wrote.
-- Tools: `list_conversations`, `read_conversation`, `search_messages`.
+- ✅ `signal-mcp doctor`: checks that the daemon is reachable, reports its version, and shows when the collector last wrote.
+- ✅ Tools: `list_conversations`, `read_conversation`, `search_messages`.
   - Output marks content as untrusted and is capped.
   - Senders who are not in the owner's contacts are flagged.
   - Attachments are listed only.
-- Fuzz test for envelope parsing.
+- ✅ Fuzz test for envelope parsing (`FuzzParseLine`).
 - Use reading for a while with sending off before 0.3.
 
 ## 0.3 — Send on command
