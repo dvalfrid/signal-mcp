@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/dvalfrid/signal-mcp/compare/v0.2.0...v0.3.0) (2026-12-21)
+
+
+### Features
+
+* **collect:** store incoming messages in a local archive ([#25](https://github.com/dvalfrid/signal-mcp/issues/25)) ([21daebb](https://github.com/dvalfrid/signal-mcp/commit/21daebbf98df28bd4e6d9f9b2ba986cad692677d)), closes [#22](https://github.com/dvalfrid/signal-mcp/issues/22)
+* **tools:** list, read and search the stored messages ([#28](https://github.com/dvalfrid/signal-mcp/issues/28)) ([cf92568](https://github.com/dvalfrid/signal-mcp/commit/cf925686cc38458437c9b0fd87b2180fae15fc97)), closes [#27](https://github.com/dvalfrid/signal-mcp/issues/27)
+
+
+### Bug Fixes
+
+* **deps:** build with go1.27.5 for GO-2026-7052 ([#32](https://github.com/dvalfrid/signal-mcp/issues/32)) ([3468bbe](https://github.com/dvalfrid/signal-mcp/commit/3468bbefe064d0ddeb4140c217878e1a16493b50)), closes [#31](https://github.com/dvalfrid/signal-mcp/issues/31)
+
 ## [0.2.0](https://github.com/dvalfrid/signal-mcp/compare/v0.1.0...v0.2.0) (2026-12-05)
 
 
